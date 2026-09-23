@@ -1,6 +1,6 @@
 import { lazy, Suspense, useRef } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
-import { AuthProvider, FAKE_AUTH, SignInPanel, useAppAuth } from '@/lib/auth';
+import { AuthProvider, FAKE_AUTH, SignInPanel, SignUpPanel, useAppAuth } from '@/lib/auth';
 import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { ApiError, setTokenGetter } from '@/lib/api-client';
 import { useProfile } from '@/lib/queries';
@@ -85,6 +85,7 @@ function AuthGate() {
     return (
       <Routes>
         <Route path="/entrar/*" element={<SignInScreen />} />
+        <Route path="/registro/*" element={<SignInScreen signUp />} />
         <Route path="*" element={<Navigate to="/entrar" replace />} />
       </Routes>
     );
@@ -126,6 +127,7 @@ function SignedInApp() {
           <Route path="cuentas" element={<AccountsPage />} />
           <Route path="ajustes" element={<SettingsPage />} />
           <Route path="entrar/*" element={<Navigate to="/" replace />} />
+          <Route path="registro/*" element={<Navigate to="/" replace />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Routes>
@@ -133,14 +135,14 @@ function SignedInApp() {
   );
 }
 
-function SignInScreen() {
+function SignInScreen({ signUp = false }: { signUp?: boolean }) {
   useApplyTheme(undefined);
   return (
     <div className="flex min-h-dvh flex-col items-center justify-center gap-6 px-4 py-10">
       <div className="flex items-center gap-3 text-2xl font-bold">
         <img src="/icons/favicon.svg" alt="" className="h-10 w-10" /> Mis Finanzas
       </div>
-      <SignInPanel />
+      {signUp ? <SignUpPanel /> : <SignInPanel />}
     </div>
   );
 }

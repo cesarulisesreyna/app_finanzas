@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
-import { ClerkProvider, SignIn, UserButton, useAuth, useClerk, useUser } from '@clerk/react';
+import { ClerkProvider, SignIn, SignUp, UserButton, useAuth, useClerk, useUser } from '@clerk/react';
 import { esMX } from '@clerk/localizations';
 import { useNavigate } from 'react-router';
 import { Button } from '@/components/ui/button';
@@ -44,7 +44,7 @@ function ClerkAuthProvider({ publishableKey, children }: { publishableKey: strin
       routerPush={(to) => navigate(to)}
       routerReplace={(to) => navigate(to, { replace: true })}
       signInUrl="/entrar"
-      signUpUrl="/entrar"
+      signUpUrl="/registro"
       afterSignOutUrl="/entrar"
     >
       <ClerkBridge>{children}</ClerkBridge>
@@ -118,10 +118,16 @@ export function SignInPanel() {
       </div>
     );
   }
-  return <SignIn routing="path" path="/entrar" signUpUrl="/entrar" fallbackRedirectUrl="/" />;
+  return <SignIn routing="path" path="/entrar" signUpUrl="/registro" fallbackRedirectUrl="/" />;
 }
 
 export function UserMenu() {
   if (FAKE_AUTH) return null;
   return <UserButton />;
+}
+
+/** Registro de cuenta (Clerk). En el modo de pruebas local se usa el mismo acceso simulado. */
+export function SignUpPanel() {
+  if (FAKE_AUTH) return <SignInPanel />;
+  return <SignUp routing="path" path="/registro" signInUrl="/entrar" fallbackRedirectUrl="/" />;
 }
