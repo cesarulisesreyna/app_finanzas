@@ -13,7 +13,8 @@ import { safeStorage } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Field, Input, Select } from '@/components/ui/input';
 import { Badge, Card, CardContent, PageHeader, Segmented } from '@/components/ui/misc';
-import { CategoryIcon, CATEGORY_ICON_NAMES } from '@/components/common';
+import { AmountInput, CategoryIcon, CATEGORY_ICON_NAMES } from '@/components/common';
+import { centsToDecimalString, parseAmountToCents } from '@shared/money';
 import { useFeedback } from '@/components/feedback';
 import { TIME_ZONES } from '@/features/onboarding/OnboardingPage';
 import { THEME_KEY } from '@/app/theme';
@@ -140,6 +141,7 @@ const profileSchema = z
     payDay2: z.string(),
     payAnchorDate: z.string(),
     savingsTargetPercent: z.string().refine((v) => /^\d{1,3}(\.\d{1,2})?$/.test(v) && Number(v) <= 100, { error: '0 a 100' }),
+    payAmount: z.string().refine((v) => v.trim() === '' || parseAmountToCents(v) !== null, { error: 'Importe inválido' }),
     timeZone: z.string().min(1),
   })
   .superRefine((v, ctx) => {
@@ -172,6 +174,7 @@ function ProfileForm({ profile }: { profile: ProfileDTO }) {
       payDay2: String(profile.payDays[1] ?? 30),
       payAnchorDate: profile.payAnchorDate,
       savingsTargetPercent: String(profile.savingsTargetPercent),
+      payAmount: profile.payAmountCents ? centsToDecimalString(profile.payAmountCents) : '',
       timeZone: profile.timeZone,
     },
   });
@@ -188,6 +191,7 @@ function ProfileForm({ profile }: { profile: ProfileDTO }) {
             : [],
       payAnchorDate: isValidYMD(v.payAnchorDate) ? v.payAnchorDate : profile.payAnchorDate,
       savingsTargetPercent: Number(v.savingsTargetPercent),
+      payAmountCents: parseAmountToCents(v.payAmount) || null,
       timeZone: v.timeZone,
     }),
   );
@@ -204,7 +208,7 @@ function ProfileForm({ profile }: { profile: ProfileDTO }) {
     <Card>
       <CardContent>
         <form onSubmit={onSubmit} className="flex flex-col gap-3" noValidate>
-          <h2 className="font-semibold">Perfil e ingresos</h2>
+          <h2 className="font-semibold">Perfil y sueldo</h2>
           <p className="text-xs text-muted-foreground">Cambiar esta configuración no modifica movimientos ya registrados.</p>
           <Field label="Nombre visible" htmlFor="pf-name" error={errors.displayName?.message}>
             <Input id="pf-name" {...register('displayName')} />
@@ -235,6 +239,9 @@ function ProfileForm({ profile }: { profile: ProfileDTO }) {
               <Input id="pf-anchor" type="date" {...register('payAnchorDate')} />
             </Field>
           )}
+          <Field label="¿Cuánto te pagan cada vez? (neto)" htmlFor="pf-pay" error={errors.payAmount?.message} hint="Previsión para calcular tu gasto diario. No registra ingresos.">
+            <AmountInput id="pf-pay" {...register('payAmount')} />
+          </Field>
           <Field label="Porcentaje objetivo de ahorro" htmlFor="pf-pct" error={errors.savingsTargetPercent?.message}>
             <Input id="pf-pct" inputMode="decimal" {...register('savingsTargetPercent')} />
           </Field>

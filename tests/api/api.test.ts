@@ -485,6 +485,35 @@ describe('ahorro y disponible', () => {
   });
 });
 
+describe('sueldo', () => {
+  it('guarda cuánto te pagan, detecta si ya registraste el sueldo del periodo y calcula el gasto diario', async () => {
+    await setupUser(api, 'pay1');
+    const upd = await api.call('pay1', 'PUT', '/profile', { payAmountCents: 1_250_000 });
+    expect(upd.body.profile.payAmountCents).toBe(1_250_000);
+
+    const d0 = await dashboard('pay1');
+    expect(d0.pay.amountCents).toBe(1_250_000);
+    expect(d0.pay.paycheckRegistered).toBe(false);
+    expect(d0.pay.salaryCategoryId).toBeTruthy();
+    expect(d0.pay.daysUntilPay).toBeGreaterThanOrEqual(1);
+    expect(d0.pay.dailyAllowanceCents).toBe(Math.floor(d0.availableCents / d0.pay.daysUntilPay));
+    // Configurar el sueldo NO registra ningún ingreso.
+    expect(d0.realBalanceCents).toBe(1_000_000);
+
+    const account = (await api.call('pay1', 'GET', '/accounts')).body.items[0];
+    await api.call('pay1', 'POST', '/transactions', {
+      kind: 'income', amountCents: 1_250_000, categoryId: d0.pay.salaryCategoryId, accountId: account.id,
+      effectiveDate: d0.pay.lastPayDate, idempotencyKey: key(),
+    });
+    const d1 = await dashboard('pay1');
+    expect(d1.pay.paycheckRegistered).toBe(true);
+    expect(d1.realBalanceCents).toBe(2_250_000);
+
+    // Se puede quitar el monto (null).
+    expect((await api.call('pay1', 'PUT', '/profile', { payAmountCents: null })).body.profile.payAmountCents).toBeNull();
+  });
+});
+
 describe('reportes y exportación', () => {
   it('los reportes separan ingresos, consumo, abonos, transferencias y reservas', async () => {
     const { account, expenseCat, incomeCat } = await setupUser(api, 'rep1');

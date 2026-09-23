@@ -13,8 +13,8 @@ import { api, errorMessage } from '@/lib/api-client';
 import { useAccounts, useCategories, useFinanceMutation, useGoals, useProfile } from '@/lib/queries';
 import { useOnline } from '@/lib/online';
 import { cn, newIdempotencyKey, safeStorage } from '@/lib/utils';
-import { applyPercent, formatMXN, MAX_AMOUNT_CENTS, parseAmountToCents } from '@shared/money';
-import { isValidYMD, todayInTimeZone } from '@shared/dates';
+import { applyPercent, centsToDecimalString, formatMXN, MAX_AMOUNT_CENTS, parseAmountToCents } from '@shared/money';
+import { formatYMDShort, isValidYMD, todayInTimeZone } from '@shared/dates';
 import type { LedgerEventDTO } from '@shared/domain';
 
 type Kind = 'expense' | 'income';
@@ -38,8 +38,16 @@ const schema = z.object({
 });
 type FormValues = z.infer<typeof schema>;
 
+/** Valores iniciales opcionales (p. ej. registrar el sueldo con el monto ya puesto). */
+export interface QuickEntryPrefill {
+  amountCents?: number;
+  categoryId?: string;
+  effectiveDate?: string;
+  note?: string;
+}
+
 interface QuickEntryApi {
-  open: (kind?: Kind) => void;
+  open: (kind?: Kind, prefill?: QuickEntryPrefill) => void;
 }
 
 const QuickEntryContext = createContext<QuickEntryApi | null>(null);
@@ -51,9 +59,16 @@ export function useQuickEntry(): QuickEntryApi {
 }
 
 export function QuickEntryProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<{ open: boolean; kind: Kind; session: number }>({ open: false, kind: 'expense', session: 0 });
+  const [state, setState] = useState<{ open: boolean; kind: Kind; session: number; prefill?: QuickEntryPrefill }>({
+    open: false,
+    kind: 'expense',
+    session: 0,
+  });
   const [suggestion, setSuggestion] = useState<{ amountCents: number; accountId: string } | null>(null);
-  const open = useCallback((kind: Kind = 'expense') => setState((s) => ({ open: true, kind, session: s.session + 1 })), []);
+  const open = useCallback(
+    (kind: Kind = 'expense', prefill?: QuickEntryPrefill) => setState((s) => ({ open: true, kind, prefill, session: s.session + 1 })),
+    [],
+  );
   const value = useMemo(() => ({ open }), [open]);
 
   return (
@@ -68,6 +83,7 @@ export function QuickEntryProvider({ children }: { children: ReactNode }) {
           <QuickEntryForm
             key={state.session}
             initialKind={state.kind}
+            prefill={state.prefill}
             onKindChange={(kind) => setState((s) => ({ ...s, kind }))}
             onDone={(event) => {
               setState((s) => ({ ...s, open: false }));
@@ -83,10 +99,12 @@ export function QuickEntryProvider({ children }: { children: ReactNode }) {
 
 function QuickEntryForm({
   initialKind,
+  prefill,
   onKindChange,
   onDone,
 }: {
   initialKind: Kind;
+  prefill?: QuickEntryPrefill;
   onKindChange: (k: Kind) => void;
   onDone: (event: LedgerEventDTO) => void;
 }) {
@@ -117,17 +135,26 @@ function QuickEntryForm({
     formState: { errors },
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
-    defaultValues: { amount: '', categoryId: '', accountId: defaultAccountId, effectiveDate: today, note: '' },
+    defaultValues: {
+      amount: prefill?.amountCents ? centsToDecimalString(prefill.amountCents) : '',
+      categoryId: prefill?.categoryId ?? '',
+      accountId: defaultAccountId,
+      effectiveDate: prefill?.effectiveDate ?? today,
+      note: prefill?.note ?? '',
+    },
   });
 
   useEffect(() => {
     if (!watch('accountId') && defaultAccountId) setValue('accountId', defaultAccountId);
   }, [defaultAccountId, setValue, watch]);
 
+  // El foco va al importe cuando el formulario ya se muestra (tras cargar cuentas y categorías).
+  const ready = !accounts.isLoading && !categories.isLoading;
   useEffect(() => {
+    if (!ready) return;
     const t = setTimeout(() => setFocus('amount'), 50);
     return () => clearTimeout(t);
-  }, [setFocus]);
+  }, [setFocus, ready]);
 
   const categoryId = watch('categoryId');
   const orderedCategories = useMemo(() => {
@@ -231,7 +258,8 @@ function QuickEntryForm({
       </button>
       {!showMore && (
         <p className="-mt-3 text-xs text-muted-foreground">
-          Cuenta: {activeAccounts.find((a) => a.id === watch('accountId'))?.name ?? '—'} · Fecha: hoy
+          Cuenta: {activeAccounts.find((a) => a.id === watch('accountId'))?.name ?? '—'} · Fecha:{' '}
+          {watch('effectiveDate') === today ? 'hoy' : formatYMDShort(watch('effectiveDate'))}
         </p>
       )}
       {showMore && (

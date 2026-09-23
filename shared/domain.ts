@@ -70,6 +70,7 @@ export interface ProfileDTO {
   payDays: number[];
   payAnchorDate: string;
   savingsTargetPercent: number;
+  payAmountCents: number | null;
   theme: Theme;
   createdAt: string;
   updatedAt: string;
@@ -193,8 +194,23 @@ export interface SavingsGoalDTO {
   archivedAt: string | null;
 }
 
+export interface PayInfoDTO {
+  /** Sueldo esperado por cobro (previsión) o null si no se configuró. */
+  amountCents: number | null;
+  /** Último día de cobro (inicio del periodo actual) y el siguiente. */
+  lastPayDate: string;
+  nextPayDate: string;
+  daysUntilPay: number;
+  /** true si ya hay un ingreso «Sueldo» registrado en el periodo de cobro actual. */
+  paycheckRegistered: boolean;
+  salaryCategoryId: string | null;
+  /** Disponible ÷ días hasta el siguiente cobro (0 si el disponible es negativo). */
+  dailyAllowanceCents: number;
+}
+
 export interface DashboardDTO {
   today: string;
+  pay: PayInfoDTO;
   period: { from: string; to: string };
   horizon: { from: string; to: string; nextPayDate: string };
   realBalanceCents: number;

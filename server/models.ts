@@ -20,6 +20,8 @@ export interface ProfileDoc {
   payDays: number[];
   payAnchorDate: string;
   savingsTargetPercent: number;
+  /** Monto neto esperado por cada cobro (previsión; no es un ingreso registrado). */
+  payAmountCents?: number | null;
   theme: Theme;
   createdAt: Date;
   updatedAt: Date;

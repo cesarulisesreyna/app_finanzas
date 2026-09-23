@@ -31,6 +31,21 @@ test('login → configuración → registrar gasto → comprobar saldo', async (
   await expect(page.getByText('-$250.50')).toHaveCount(1);
 });
 
+test('configurar desde el sueldo: «tengo todo mi pago» y gasto diario', async ({ page }, info) => {
+  await page.goto(`/entrar?user=pay_${info.project.name}_${Date.now()}`);
+  await page.getByRole('button', { name: 'Entrar como usuario de prueba' }).click();
+  await page.locator('#ob-pay').fill('12500');
+  await page.getByRole('radio', { name: 'Tengo todo mi pago' }).click();
+  await expect(page.getByText('Empezarás con')).toContainText('$12,500.00');
+  await page.getByRole('button', { name: 'Comenzar' }).click();
+
+  await expect(page.getByText('Tu sueldo', { exact: true })).toBeVisible();
+  await expect(page.getByText('$12,500.00').first()).toBeVisible();
+  await expect(page.getByText(/Puedes gastar hasta .* por día/)).toBeVisible();
+  // El saldo inicial ya incluye el pago de este periodo: no debe pedir registrarlo otra vez.
+  await expect(page.getByRole('button', { name: 'Registrar sueldo' })).toHaveCount(0);
+});
+
 test('rutas profundas recargan y la API sigue respondiendo como API', async ({ page, request }, info) => {
   const health = await request.get('/api/health');
   expect(health.status()).toBe(200);

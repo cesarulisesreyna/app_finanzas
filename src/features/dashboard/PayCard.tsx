@@ -1,0 +1,97 @@
+import { Link } from 'react-router';
+import { Banknote, CalendarDays } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/misc';
+import { Money } from '@/components/common';
+import { useQuickEntry } from '@/features/transactions/QuickEntry';
+import { dateInTimeZone, formatYMDShort } from '@shared/dates';
+import { PAY_FREQUENCY_LABELS } from '@shared/periods';
+import type { DashboardDTO, ProfileDTO } from '@shared/domain';
+
+function scheduleText(p: ProfileDTO): string {
+  if (p.payFrequency === 'semimonthly') return `los días ${p.payDays[0]} y ${p.payDays[1]}`;
+  if (p.payFrequency === 'monthly') return `el día ${p.payDays[0]}`;
+  return PAY_FREQUENCY_LABELS[p.payFrequency].toLowerCase();
+}
+
+/**
+ * Tu sueldo como punto de partida: cuánto cobras, cuándo es el siguiente
+ * cobro y cuánto puedes gastar por día hasta entonces. El sueldo nunca se
+ * registra solo: el aviso pide confirmación.
+ */
+export function PayCard({ dash, profile }: { dash: DashboardDTO; profile: ProfileDTO }) {
+  const quick = useQuickEntry();
+  const { pay } = dash;
+  const joinedOn = dateInTimeZone(new Date(profile.createdAt), profile.timeZone);
+  // El saldo inicial capturado al configurar ya incluye el cobro de ese periodo.
+  const askForPaycheck =
+    pay.amountCents !== null && pay.salaryCategoryId !== null && !pay.paycheckRegistered && pay.lastPayDate > joinedOn;
+
+  return (
+    <Card>
+      <CardContent className="flex flex-col gap-3">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <p className="flex items-center gap-1.5 text-sm font-semibold">
+              <Banknote className="h-4 w-4 text-primary" aria-hidden /> Tu sueldo
+            </p>
+            {pay.amountCents !== null ? (
+              <p className="text-sm text-muted-foreground">
+                Cobras <Money cents={pay.amountCents} className="font-semibold text-foreground" /> {PAY_FREQUENCY_LABELS[profile.payFrequency].toLowerCase()}, {scheduleText(profile)}.
+              </p>
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                <Link to="/ajustes" className="font-semibold text-primary">
+                  Agrega cuánto te pagan
+                </Link>{' '}
+                para usar tu sueldo como punto de partida.
+              </p>
+            )}
+          </div>
+          <div className="text-right text-sm">
+            <p className="flex items-center justify-end gap-1 text-muted-foreground">
+              <CalendarDays className="h-4 w-4" aria-hidden /> Próximo cobro
+            </p>
+            <p className="font-semibold">
+              {formatYMDShort(pay.nextPayDate, false)}{' '}
+              <span className="font-normal text-muted-foreground">
+                ({pay.daysUntilPay === 1 ? 'mañana' : `en ${pay.daysUntilPay} días`})
+              </span>
+            </p>
+          </div>
+        </div>
+
+        {dash.availableCents > 0 ? (
+          <p className="rounded-xl bg-accent px-3 py-2 text-sm text-accent-foreground">
+            Puedes gastar hasta <Money cents={pay.dailyAllowanceCents} className="font-bold" /> por día hasta tu próximo cobro.
+          </p>
+        ) : (
+          <p className="rounded-xl bg-danger-soft px-3 py-2 text-sm font-medium text-danger" role="alert">
+            No te queda margen para gastar hasta tu próximo cobro.
+          </p>
+        )}
+
+        {askForPaycheck && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-primary/40 px-3 py-2">
+            <p className="text-sm">
+              ¿Ya te pagaron el <strong>{formatYMDShort(pay.lastPayDate, false)}</strong>?
+            </p>
+            <Button
+              size="sm"
+              onClick={() =>
+                quick.open('income', {
+                  amountCents: pay.amountCents ?? undefined,
+                  categoryId: pay.salaryCategoryId ?? undefined,
+                  effectiveDate: pay.lastPayDate,
+                  note: 'Sueldo',
+                })
+              }
+            >
+              Registrar sueldo
+            </Button>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}

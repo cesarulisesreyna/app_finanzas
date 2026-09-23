@@ -8,6 +8,7 @@ import { Badge, Card, CardContent, CardHeader, CardTitle, Empty, ErrorState, Loa
 import { Money, PeriodSelector, periodParams, type PeriodState } from '@/components/common';
 import { useQuickEntry } from '@/features/transactions/QuickEntry';
 import { OccurrenceRow } from '@/features/recurring/OccurrenceRow';
+import { PayCard } from './PayCard';
 import { ACCOUNT_TYPE_LABELS } from '@shared/domain';
 import { formatYMDShort } from '@shared/dates';
 import { cn } from '@/lib/utils';
@@ -81,6 +82,8 @@ export function DashboardPage() {
               </p>
             </CardContent>
           </Card>
+
+          {profile.data && <PayCard dash={dash.data} profile={profile.data} />}
 
           <Button size="lg" className="w-full md:w-auto md:self-start" onClick={() => quick.open('expense')}>
             <Plus className="h-5 w-5" aria-hidden /> Registrar gasto

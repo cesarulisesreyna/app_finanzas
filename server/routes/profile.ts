@@ -16,6 +16,7 @@ export function toProfileDTO(p: ProfileDoc): ProfileDTO {
     payDays: p.payDays,
     payAnchorDate: p.payAnchorDate,
     savingsTargetPercent: p.savingsTargetPercent,
+    payAmountCents: p.payAmountCents ?? null,
     theme: p.theme,
     createdAt: p.createdAt.toISOString(),
     updatedAt: p.updatedAt.toISOString(),
@@ -52,6 +53,7 @@ export const profileRoutes: Route[] = [
         if (input.payDays !== undefined) set.payDays = input.payDays;
         if (input.payAnchorDate !== undefined) set.payAnchorDate = input.payAnchorDate;
         if (input.savingsTargetPercent !== undefined) set.savingsTargetPercent = input.savingsTargetPercent;
+        if (input.payAmountCents !== undefined) set.payAmountCents = input.payAmountCents || null;
         if (input.theme !== undefined) set.theme = input.theme;
         const updated = await c.profiles.findOneAndUpdate({ ownerId }, { $set: set }, { returnDocument: 'after' });
         return { data: { profile: toProfileDTO(updated!) } };
@@ -69,6 +71,7 @@ export const profileRoutes: Route[] = [
         payDays: input.payDays,
         payAnchorDate: input.payAnchorDate,
         savingsTargetPercent: input.savingsTargetPercent,
+        payAmountCents: input.payAmountCents || null,
         theme: 'system',
         createdAt: now,
         updatedAt: now,

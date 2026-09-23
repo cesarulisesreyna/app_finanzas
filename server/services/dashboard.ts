@@ -4,7 +4,7 @@ import { periodTotals, reservations } from './balances.js';
 import { listOccurrences, OVERDUE_LOOKBACK_DAYS } from './due-dates.js';
 import { listAccountViews, listGoalViews } from './views.js';
 import type { DashboardDTO } from '../../shared/domain.js';
-import { addDays } from '../../shared/dates.js';
+import { addDays, diffDays } from '../../shared/dates.js';
 import { computeAvailable, pendingCommitments } from '../../shared/budget.js';
 import { currentPayPeriod, type DateRange } from '../../shared/periods.js';
 import { sumCents } from '../../shared/money.js';
@@ -27,6 +27,17 @@ export async function buildDashboard(
   const horizonFrom = addDays(today, -OVERDUE_LOOKBACK_DAYS);
 
   const reservationRows = await reservations(c, ownerId);
+  const salaryCategory = await c.categories.findOne({ ownerId, type: 'income', nameKey: 'sueldo', archivedAt: null });
+  // ¿Ya se registró el sueldo de este periodo de cobro? (se detecta por la categoría «Sueldo»)
+  const paycheck = salaryCategory
+    ? await c.ledger.findOne({
+        ownerId,
+        status: 'active',
+        kind: 'income',
+        categoryId: salaryCategory._id,
+        effectiveDate: { $gte: pay.from, $lte: pay.to },
+      })
+    : null;
   const [accounts, goals, totals, horizonOccurrences, upcomingOccurrences] = await Promise.all([
     listAccountViews(c, ownerId, { includeArchived: true, reservationRows }),
     listGoalViews(c, ownerId, { reservationRows }),
@@ -40,15 +51,27 @@ export async function buildDashboard(
   const reservedSavings = sumCents(reservationRows.map((r) => r.reservedCents));
   const commitments = pendingCommitments(horizonOccurrences, horizonTo);
 
+  const available = computeAvailable(realBalance, reservedSavings, commitments.totalCents);
+  const daysUntilPay = Math.max(1, diffDays(pay.nextPayDate, today));
+
   return {
     today,
+    pay: {
+      amountCents: profile.payAmountCents ?? null,
+      lastPayDate: pay.from,
+      nextPayDate: pay.nextPayDate,
+      daysUntilPay,
+      paycheckRegistered: paycheck !== null,
+      salaryCategoryId: salaryCategory ? salaryCategory._id.toHexString() : null,
+      dailyAllowanceCents: available > 0 ? Math.floor(available / daysUntilPay) : 0,
+    },
     period,
     horizon: { from: horizonFrom, to: horizonTo, nextPayDate: pay.nextPayDate },
     realBalanceCents: realBalance,
     reservedSavingsCents: reservedSavings,
     pendingCommitmentsCents: commitments.totalCents,
     estimatedCommitmentsCents: commitments.estimatedCents,
-    availableCents: computeAvailable(realBalance, reservedSavings, commitments.totalCents),
+    availableCents: available,
     periodIncomeCents: totals.income,
     periodExpenseCents: totals.expense,
     periodDebtPaymentsCents: totals.debt_payment,
