@@ -1,0 +1,11 @@
+# Nunca subir secretos locales ni artefactos al desplegar con la CLI de Vercel
+.env
+.env.*
+!.env.example
+node_modules
+dist
+dev-dist
+coverage
+playwright-report
+test-results
+.claude
