@@ -202,6 +202,7 @@ export function TransactionsPage() {
                           className="font-semibold"
                         />
                         {e.status === 'voided' && <Badge>Anulado</Badge>}
+                        {e.isAuto && e.status === 'active' && <Badge tone="accent">Automático</Badge>}
                       </div>
                     </button>
                   </li>

@@ -44,6 +44,7 @@ test('configurar desde el sueldo: «tengo todo mi pago» y gasto diario', async 
   await expect(page.getByText(/Puedes gastar hasta .* por día/)).toBeVisible();
   // El saldo inicial ya incluye el pago de este periodo: no debe pedir registrarlo otra vez.
   await expect(page.getByRole('button', { name: 'Registrar sueldo' })).toHaveCount(0);
+  await expect(page.getByText(/Tu sueldo se sumará automáticamente el/)).toBeVisible();
 });
 
 test('rutas profundas recargan y la API sigue respondiendo como API', async ({ page, request }, info) => {

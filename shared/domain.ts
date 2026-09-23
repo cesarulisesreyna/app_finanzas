@@ -71,6 +71,7 @@ export interface ProfileDTO {
   payAnchorDate: string;
   savingsTargetPercent: number;
   payAmountCents: number | null;
+  autoSalary: boolean;
   theme: Theme;
   createdAt: string;
   updatedAt: string;
@@ -117,6 +118,8 @@ export interface LedgerEventDTO {
   updatedAt: string;
   /** true si es un ingreso/gasto sin vínculos (editable directamente). */
   isOrdinary: boolean;
+  /** true si lo creó el sueldo automático. */
+  isAuto: boolean;
 }
 
 export interface TransactionsPageDTO {
@@ -203,6 +206,9 @@ export interface PayInfoDTO {
   daysUntilPay: number;
   /** true si ya hay un ingreso «Sueldo» registrado en el periodo de cobro actual. */
   paycheckRegistered: boolean;
+  autoSalary: boolean;
+  /** Sueldo sumado automáticamente en el periodo actual (para avisar y permitir ajustarlo). */
+  autoPaycheck: { eventId: string; amountCents: number; date: string } | null;
   salaryCategoryId: string | null;
   /** Disponible ÷ días hasta el siguiente cobro (0 si el disponible es negativo). */
   dailyAllowanceCents: number;

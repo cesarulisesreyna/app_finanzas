@@ -3,6 +3,7 @@ import { collections, getDb, type Collections } from '../db.js';
 import { badRequest } from '../http/errors.js';
 import type { ProfileDoc } from '../models.js';
 import { requireProfile } from '../repositories/common.js';
+import { syncAutoSalary } from '../services/auto-salary.js';
 import { todayInTimeZone, isValidYMD } from '../../shared/dates.js';
 import { PERIOD_PRESETS, resolvePeriod, type DateRange } from '../../shared/periods.js';
 
@@ -13,7 +14,17 @@ export async function cols(): Promise<Collections> {
 export async function ownerContext(ownerId: string): Promise<{ c: Collections; profile: ProfileDoc; today: string }> {
   const c = await cols();
   const profile = await requireProfile(c, ownerId);
-  return { c, profile, today: todayInTimeZone(profile.timeZone) };
+  const today = todayInTimeZone(profile.timeZone);
+  await syncAutoSalary(c, ownerId, profile, today);
+  return { c, profile, today };
+}
+
+/** Para lecturas que no exigen perfil: aplica el sueldo automático si ya hay perfil. */
+export async function colsSynced(ownerId: string): Promise<Collections> {
+  const c = await cols();
+  const profile = await c.profiles.findOne({ ownerId });
+  if (profile) await syncAutoSalary(c, ownerId, profile, todayInTimeZone(profile.timeZone));
+  return c;
 }
 
 export function flag(query: URLSearchParams, name: string): boolean {

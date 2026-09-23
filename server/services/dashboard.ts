@@ -62,6 +62,11 @@ export async function buildDashboard(
       nextPayDate: pay.nextPayDate,
       daysUntilPay,
       paycheckRegistered: paycheck !== null,
+      autoSalary: profile.autoSalary ?? false,
+      autoPaycheck:
+        paycheck && paycheck.idempotencyKey?.startsWith('autosalary-')
+          ? { eventId: paycheck._id.toHexString(), amountCents: paycheck.amountCents, date: paycheck.effectiveDate }
+          : null,
       salaryCategoryId: salaryCategory ? salaryCategory._id.toHexString() : null,
       dailyAllowanceCents: available > 0 ? Math.floor(available / daysUntilPay) : 0,
     },

@@ -46,6 +46,7 @@ export function toEventDTO(e: LedgerEventDoc): LedgerEventDTO {
     createdAt: e.createdAt.toISOString(),
     updatedAt: e.updatedAt.toISOString(),
     isOrdinary: isOrdinary(e),
+    isAuto: e.idempotencyKey?.startsWith('autosalary-') ?? false,
   };
 }
 

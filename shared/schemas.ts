@@ -69,6 +69,7 @@ export const profileSetupSchema = z
     ...payScheduleFields,
     savingsTargetPercent: z.number().min(0).max(100),
     payAmountCents: nonNegativeCentsSchema.nullable().optional(),
+    autoSalary: z.boolean().optional(),
     initialAccount: z.strictObject({
       name: nameSchema,
       type: z.enum(ACCOUNT_TYPES),
@@ -87,6 +88,7 @@ export const profileUpdateSchema = z
     payAnchorDate: ymdSchema.optional(),
     savingsTargetPercent: z.number().min(0).max(100).optional(),
     payAmountCents: nonNegativeCentsSchema.nullable().optional(),
+    autoSalary: z.boolean().optional(),
     theme: z.enum(THEMES).optional(),
   })
   .superRefine((v, ctx) => {

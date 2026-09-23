@@ -6,7 +6,7 @@ import {
   encodeCursor,
   parseTransactionsQuery,
 } from '../validation/transactions-query.js';
-import { cols, ownerContext } from './helpers.js';
+import { cols, colsSynced, ownerContext } from './helpers.js';
 import { transactionCreateSchema, transactionUpdateSchema, transferCreateSchema, voidSchema } from '../../shared/schemas.js';
 
 export const transactionRoutes: Route[] = [
@@ -16,7 +16,7 @@ export const transactionRoutes: Route[] = [
     auth: true,
     async handler({ ownerId, query }) {
       const q = parseTransactionsQuery(query);
-      const c = await cols();
+      const c = await colsSynced(ownerId);
       const limit = q.limit ?? 30;
       const filter = buildTransactionsFilter(ownerId, q);
       const finalFilter = q.cursor ? { $and: [filter, cursorFilter(q.cursor)] } : filter;

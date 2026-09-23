@@ -142,6 +142,7 @@ const profileSchema = z
     payAnchorDate: z.string(),
     savingsTargetPercent: z.string().refine((v) => /^\d{1,3}(\.\d{1,2})?$/.test(v) && Number(v) <= 100, { error: '0 a 100' }),
     payAmount: z.string().refine((v) => v.trim() === '' || parseAmountToCents(v) !== null, { error: 'Importe inválido' }),
+    autoSalary: z.boolean(),
     timeZone: z.string().min(1),
   })
   .superRefine((v, ctx) => {
@@ -175,6 +176,7 @@ function ProfileForm({ profile }: { profile: ProfileDTO }) {
       payAnchorDate: profile.payAnchorDate,
       savingsTargetPercent: String(profile.savingsTargetPercent),
       payAmount: profile.payAmountCents ? centsToDecimalString(profile.payAmountCents) : '',
+      autoSalary: profile.autoSalary,
       timeZone: profile.timeZone,
     },
   });
@@ -192,6 +194,7 @@ function ProfileForm({ profile }: { profile: ProfileDTO }) {
       payAnchorDate: isValidYMD(v.payAnchorDate) ? v.payAnchorDate : profile.payAnchorDate,
       savingsTargetPercent: Number(v.savingsTargetPercent),
       payAmountCents: parseAmountToCents(v.payAmount) || null,
+      autoSalary: v.autoSalary && !!parseAmountToCents(v.payAmount),
       timeZone: v.timeZone,
     }),
   );
@@ -239,9 +242,16 @@ function ProfileForm({ profile }: { profile: ProfileDTO }) {
               <Input id="pf-anchor" type="date" {...register('payAnchorDate')} />
             </Field>
           )}
-          <Field label="¿Cuánto te pagan cada vez? (neto)" htmlFor="pf-pay" error={errors.payAmount?.message} hint="Previsión para calcular tu gasto diario. No registra ingresos.">
+          <Field label="¿Cuánto te pagan cada vez? (neto)" htmlFor="pf-pay" error={errors.payAmount?.message}>
             <AmountInput id="pf-pay" {...register('payAmount')} />
           </Field>
+          <label className="flex items-start gap-2 text-sm">
+            <input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0" {...register('autoSalary')} />
+            <span>
+              <strong>Sumar mi sueldo automáticamente</strong> cada día de pago. Al activarlo no se suman pagos anteriores; solo los
+              siguientes.
+            </span>
+          </label>
           <Field label="Porcentaje objetivo de ahorro" htmlFor="pf-pct" error={errors.savingsTargetPercent?.message}>
             <Input id="pf-pct" inputMode="decimal" {...register('savingsTargetPercent')} />
           </Field>

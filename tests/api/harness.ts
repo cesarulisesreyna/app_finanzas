@@ -1,5 +1,5 @@
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
-import { MongoClient } from 'mongodb';
+import { MongoClient, type Db } from 'mongodb';
 import { setDbForTests } from '../../server/db.js';
 import { setTokenVerifierForTests } from '../../server/auth.js';
 import { ensureIndexes } from '../../server/indexes.js';
@@ -14,6 +14,7 @@ export interface TestApi {
   call<T = any>(user: string | null, method: string, path: string, body?: unknown, headers?: Record<string, string>): Promise<{ status: number; body: T; headers: Headers; text: string }>;
   stop(): Promise<void>;
   client: MongoClient;
+  db: Db;
 }
 
 export async function startTestApi(): Promise<TestApi> {
@@ -26,6 +27,7 @@ export async function startTestApi(): Promise<TestApi> {
 
   return {
     client,
+    db,
     async call(user, method, path, body, headers = {}) {
       const h: Record<string, string> = { ...headers };
       if (user) h.authorization = `Bearer test-user-${user}`;

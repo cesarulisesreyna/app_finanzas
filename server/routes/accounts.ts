@@ -6,7 +6,7 @@ import type { AccountDoc, CategoryDoc } from '../models.js';
 import { nameKey, requireAccount, requireProfile, toObjectId } from '../repositories/common.js';
 import { accountBalance, reservations } from '../services/balances.js';
 import { listAccountViews, toAccountDTO } from '../services/views.js';
-import { cols, flag } from './helpers.js';
+import { cols, colsSynced, flag } from './helpers.js';
 import type { CategoryDTO } from '../../shared/domain.js';
 import {
   accountCreateSchema,
@@ -32,7 +32,7 @@ export const accountRoutes: Route[] = [
     pattern: '/accounts',
     auth: true,
     async handler({ ownerId, query }) {
-      const c = await cols();
+      const c = await colsSynced(ownerId);
       const items = await listAccountViews(c, ownerId, { includeArchived: flag(query, 'includeArchived') });
       return { data: { items } };
     },

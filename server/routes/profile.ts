@@ -5,6 +5,7 @@ import type { CategoryDoc, ProfileDoc } from '../models.js';
 import { nameKey } from '../repositories/common.js';
 import { cols } from './helpers.js';
 import { DEFAULT_CATEGORIES, type ProfileDTO } from '../../shared/domain.js';
+import { todayInTimeZone } from '../../shared/dates.js';
 import { profileSetupSchema, profileUpdateSchema } from '../../shared/schemas.js';
 
 export function toProfileDTO(p: ProfileDoc): ProfileDTO {
@@ -17,6 +18,7 @@ export function toProfileDTO(p: ProfileDoc): ProfileDTO {
     payAnchorDate: p.payAnchorDate,
     savingsTargetPercent: p.savingsTargetPercent,
     payAmountCents: p.payAmountCents ?? null,
+    autoSalary: p.autoSalary ?? false,
     theme: p.theme,
     createdAt: p.createdAt.toISOString(),
     updatedAt: p.updatedAt.toISOString(),
@@ -54,6 +56,11 @@ export const profileRoutes: Route[] = [
         if (input.payAnchorDate !== undefined) set.payAnchorDate = input.payAnchorDate;
         if (input.savingsTargetPercent !== undefined) set.savingsTargetPercent = input.savingsTargetPercent;
         if (input.payAmountCents !== undefined) set.payAmountCents = input.payAmountCents || null;
+        if (input.autoSalary !== undefined) {
+          set.autoSalary = input.autoSalary;
+          // Al activarlo no se suman cobros pasados: solo los que ocurran desde hoy.
+          if (input.autoSalary && !existing.autoSalary) set.autoSalarySince = todayInTimeZone(input.timeZone ?? existing.timeZone);
+        }
         if (input.theme !== undefined) set.theme = input.theme;
         const updated = await c.profiles.findOneAndUpdate({ ownerId }, { $set: set }, { returnDocument: 'after' });
         return { data: { profile: toProfileDTO(updated!) } };
@@ -72,6 +79,9 @@ export const profileRoutes: Route[] = [
         payAnchorDate: input.payAnchorDate,
         savingsTargetPercent: input.savingsTargetPercent,
         payAmountCents: input.payAmountCents || null,
+        autoSalary: input.autoSalary ?? !!input.payAmountCents,
+        // El saldo inicial ya incluye el cobro del periodo actual: se suman los siguientes.
+        autoSalarySince: todayInTimeZone(input.timeZone),
         theme: 'system',
         createdAt: now,
         updatedAt: now,

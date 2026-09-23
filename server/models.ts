@@ -22,6 +22,10 @@ export interface ProfileDoc {
   savingsTargetPercent: number;
   /** Monto neto esperado por cada cobro (previsión; no es un ingreso registrado). */
   payAmountCents?: number | null;
+  /** Sumar el sueldo automáticamente cada día de cobro. */
+  autoSalary?: boolean;
+  /** Solo se suman cobros con fecha POSTERIOR a este día (alta o activación). */
+  autoSalarySince?: string | null;
   theme: Theme;
   createdAt: Date;
   updatedAt: Date;

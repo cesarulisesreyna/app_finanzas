@@ -31,7 +31,8 @@ export interface DateRange {
   to: YMD;
 }
 
-function toSchedule(pay: PaySchedule): Schedule {
+/** Convierte el calendario de cobro en una regla de recurrencia (para generar días de pago). */
+export function payScheduleToRecurrence(pay: PaySchedule): Schedule {
   switch (pay.payFrequency) {
     case 'weekly':
     case 'biweekly': {
@@ -48,7 +49,7 @@ function toSchedule(pay: PaySchedule): Schedule {
 
 /** Periodo de cobro que contiene `today`: [último cobro, siguiente cobro − 1]. */
 export function currentPayPeriod(pay: PaySchedule, today: YMD): DateRange & { nextPayDate: YMD } {
-  const schedule = toSchedule(pay);
+  const schedule = payScheduleToRecurrence(pay);
   const last = previousOccurrenceOnOrBefore(schedule, today) ?? startOfMonth(today);
   const next = nextOccurrenceOnOrAfter(schedule, addDays(today, 1)) ?? addMonthsClamped(last, 1);
   return { from: last, to: addDays(next, -1), nextPayDate: next };
@@ -56,7 +57,7 @@ export function currentPayPeriod(pay: PaySchedule, today: YMD): DateRange & { ne
 
 export function previousPayPeriod(pay: PaySchedule, today: YMD): DateRange {
   const current = currentPayPeriod(pay, today);
-  const schedule = toSchedule(pay);
+  const schedule = payScheduleToRecurrence(pay);
   const end = addDays(current.from, -1);
   const start = previousOccurrenceOnOrBefore(schedule, end) ?? startOfMonth(end);
   return { from: start, to: end };

@@ -48,6 +48,7 @@ const schema = z
     accountName: z.string().trim().min(1, { error: 'Nombre de la cuenta' }).max(60),
     accountType: z.enum(ACCOUNT_TYPES),
     haveAll: z.enum(['all', 'other']),
+    autoSalary: z.boolean(),
     openingBalance: signedAmount,
     savingsTargetPercent: z.string().refine((v) => v === '' || (/^\d{1,3}(\.\d{1,2})?$/.test(v) && Number(v) <= 100), {
       error: 'Porcentaje entre 0 y 100',
@@ -119,6 +120,7 @@ export function OnboardingPage() {
       accountName: 'Cuenta principal',
       accountType: 'payroll',
       haveAll: 'other',
+      autoSalary: true,
       openingBalance: '',
       savingsTargetPercent: '10',
       timeZone: DEFAULT_TIME_ZONE,
@@ -146,6 +148,7 @@ export function OnboardingPage() {
         timeZone: v.timeZone,
         ...schedule,
         payAmountCents: payAmount && payAmount > 0 ? payAmount : null,
+        autoSalary: !!payAmount && v.autoSalary,
         savingsTargetPercent: v.savingsTargetPercent === '' ? 0 : Number(v.savingsTargetPercent),
         initialAccount: { name: v.accountName, type: v.accountType, openingBalanceCents: opening },
       });
@@ -203,10 +206,17 @@ export function OnboardingPage() {
               label="¿Cuánto te pagan cada vez? (neto)"
               htmlFor="ob-pay"
               error={errors.payAmount?.message}
-              hint="Lo que te llega a la cuenta. Es una previsión: no se registra ningún ingreso sin tu confirmación."
+              hint="Lo que te llega a la cuenta."
             >
               <AmountInput id="ob-pay" {...register('payAmount')} />
             </Field>
+            <label className="flex items-start gap-2 text-sm">
+              <input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0" {...register('autoSalary')} />
+              <span>
+                <strong>Sumar mi sueldo automáticamente</strong> cada día de pago. Si un día te pagan distinto o no te pagan, lo
+                corriges en Movimientos.
+              </span>
+            </label>
           </CardContent>
         </Card>
 

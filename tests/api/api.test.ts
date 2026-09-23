@@ -1,5 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { key, setupUser, startTestApi, type TestApi } from './harness.js';
+import { key, SETUP, setupUser, startTestApi, type TestApi } from './harness.js';
+import { occurrencesBetween } from '../../shared/recurrence.js';
+import { payScheduleToRecurrence } from '../../shared/periods.js';
 import { todayInTimeZone, addDays } from '../../shared/dates.js';
 
 let api: TestApi;
@@ -511,6 +513,73 @@ describe('sueldo', () => {
 
     // Se puede quitar el monto (null).
     expect((await api.call('pay1', 'PUT', '/profile', { payAmountCents: null })).body.profile.payAmountCents).toBeNull();
+  });
+});
+
+describe('sueldo automático', () => {
+  const pay = { payFrequency: 'semimonthly' as const, payDays: [15, 30], payAnchorDate: '2026-09-15' };
+
+  it('suma el sueldo cada día de cobro posterior al alta, una sola vez, y se pone al corriente', async () => {
+    const res = await api.call('auto1', 'PUT', '/profile', { ...SETUP, payAmountCents: 1_250_000, initialAccount: { ...SETUP.initialAccount, openingBalanceCents: 40_000 } });
+    expect(res.body.profile.autoSalary).toBe(true);
+    // Recién registrado: el cobro de este periodo ya está en el saldo inicial, no se suma.
+    expect((await dashboard('auto1')).realBalanceCents).toBe(40_000);
+
+    // Simula que el usuario se dio de alta hace 40 días.
+    const since = addDays(today(), -40);
+    await api.db.collection('profiles').updateOne({ ownerId: 'auto1' }, { $set: { autoSalarySince: since } });
+    const expected = occurrencesBetween(payScheduleToRecurrence(pay), addDays(since, 1), today());
+    expect(expected.length).toBeGreaterThanOrEqual(2);
+
+    // Varias lecturas simultáneas no duplican.
+    await Promise.all([dashboard('auto1'), api.call('auto1', 'GET', '/accounts'), api.call('auto1', 'GET', '/transactions')]);
+    const d = await dashboard('auto1');
+    expect(d.realBalanceCents).toBe(40_000 + expected.length * 1_250_000);
+    const list = (await api.call('auto1', 'GET', '/transactions?kind=income&limit=100')).body.items;
+    expect(list).toHaveLength(expected.length);
+    expect(list.every((e: { isAuto: boolean; note: string }) => e.isAuto && e.note === 'Sueldo (automático)')).toBe(true);
+    expect(list.map((e: { effectiveDate: string }) => e.effectiveDate).sort()).toEqual(expected);
+    expect(d.pay.paycheckRegistered).toBe(true);
+    expect(d.pay.autoPaycheck?.date).toBe(expected[expected.length - 1]);
+
+    // Si no le pagaron y anula ese ingreso, no vuelve a crearse.
+    const last = list.find((e: { effectiveDate: string }) => e.effectiveDate === expected[expected.length - 1]);
+    await api.call('auto1', 'POST', `/transactions/${last.id}/void`, { reason: 'No me pagaron' });
+    const after = await dashboard('auto1');
+    expect(after.realBalanceCents).toBe(40_000 + (expected.length - 1) * 1_250_000);
+    expect((await api.call('auto1', 'GET', '/transactions?kind=income&limit=100')).body.items).toHaveLength(expected.length - 1);
+
+    // Puede ajustarse el monto si llegó distinto.
+    const first = list.find((e: { effectiveDate: string }) => e.effectiveDate === expected[0]);
+    expect((await api.call('auto1', 'PATCH', `/transactions/${first.id}`, { amountCents: 1_200_000 })).status).toBe(200);
+  });
+
+  it('respeta un sueldo registrado a mano en ese periodo y se puede desactivar', async () => {
+    await api.call('auto2', 'PUT', '/profile', { ...SETUP, payAmountCents: 500_000 });
+    const since = addDays(today(), -20);
+    await api.db.collection('profiles').updateOne({ ownerId: 'auto2' }, { $set: { autoSalarySince: since } });
+    const dates = occurrencesBetween(payScheduleToRecurrence(pay), addDays(since, 1), today());
+    const cats = (await api.call('auto2', 'GET', '/categories')).body.items;
+    const salary = cats.find((c: { name: string; type: string }) => c.type === 'income' && c.name === 'Sueldo');
+    const account = (await api.db.collection('accounts').findOne({ ownerId: 'auto2' }))!;
+    // Registro manual (p. ej. me pagaron un poco distinto) el mismo día de cobro, antes de que corra el automático.
+    await api.db.collection('ledger_events').insertOne({
+      ownerId: 'auto2', kind: 'income', amountCents: 480_000, effectiveDate: dates[0], accountId: account._id, fromAccountId: null,
+      toAccountId: null, categoryId: new (await import('mongodb')).ObjectId(salary.id), note: null, debtId: null, recurringRuleId: null,
+      recurringOccurrenceKey: null, recurringDueDate: null, savingsGoalId: null, idempotencyKey: key(), status: 'active',
+      voidedAt: null, voidReason: null, voidedBy: null, createdBy: 'auto2', createdAt: new Date(), updatedAt: new Date(),
+    });
+    const incomes = (await api.call('auto2', 'GET', '/transactions?kind=income&limit=100')).body.items;
+    expect(incomes.filter((e: { effectiveDate: string }) => e.effectiveDate === dates[0])).toHaveLength(1);
+    expect(incomes).toHaveLength(dates.length);
+
+    const off = await api.call('auto2', 'PUT', '/profile', { autoSalary: false });
+    expect(off.body.profile.autoSalary).toBe(false);
+    // Al reactivarlo no se suman cobros pasados.
+    await api.db.collection('profiles').updateOne({ ownerId: 'auto2' }, { $set: { autoSalarySince: addDays(today(), -60) } });
+    await api.call('auto2', 'PUT', '/profile', { autoSalary: true });
+    const again = (await api.call('auto2', 'GET', '/transactions?kind=income&limit=100')).body.items;
+    expect(again).toHaveLength(dates.length);
   });
 });
 

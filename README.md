@@ -145,7 +145,14 @@ Abre la URL en **Safari**, toca **Compartir** y luego **Agregar a pantalla de in
   - Los pagados ya están en el saldo y los omitidos no se reservan, así que nada se descuenta dos veces.
   - Para reservar las cuotas de una deuda, créale un compromiso recurrente vinculado. El formulario de deuda puede hacerlo por ti.
   - Si el resultado es negativo, se muestra en negativo con una advertencia.
-- **Sueldo:** en la configuración (o en Ajustes) indicas cada cuándo y cuánto te pagan (neto). Es una **previsión**: nunca se registra un ingreso solo. En Inicio, la tarjeta *Tu sueldo* muestra el próximo cobro y el **gasto diario sugerido** = disponible ÷ días hasta el próximo cobro. A partir del siguiente día de pago aparece «¿Ya te pagaron? → Registrar sueldo», con el monto ya puesto, en la categoría *Sueldo*. No aparece en el periodo en que te registraste, porque tu saldo inicial ya incluye ese pago.
+- **Sueldo:** en la configuración (o en Ajustes) indicas cada cuándo y cuánto te pagan (neto), y cuánto tienes hoy ("tengo todo mi pago" o "tengo otra cantidad"). La tarjeta *Tu sueldo* de Inicio muestra el próximo cobro y el **gasto diario sugerido** = disponible ÷ días hasta el próximo cobro.
+- **Sueldo automático** (activado por defecto; se apaga en Ajustes). Cada día de cobro **posterior** al alta, o a la activación, el servidor crea un ingreso «Sueldo (automático)» en la cuenta predeterminada, con la fecha de ese cobro. Detalles:
+  - Se ejecuta de forma perezosa al consultar datos, así que no necesita cron. Si pasan varios cobros sin abrir la app, se pone al corriente con uno por fecha (máximo 60).
+  - Es idempotente: la clave `autosalary-AAAA-MM-DD` tiene índice único, así que no hay duplicados aunque haya peticiones simultáneas.
+  - Si registraste a mano un sueldo en ese periodo, se respeta y no se crea el automático.
+  - Si te pagaron distinto, edita el monto. Si no te pagaron, **anula** el ingreso: la clave queda ocupada y no se vuelve a crear.
+  - El cobro del periodo en que te registras no se suma, porque ya está en tu saldo inicial.
+  - Con el automático apagado, Inicio muestra «¿Ya te pagaron? → Registrar sueldo» y pide confirmación.
 - **Periodos:** semanal, cada 14 días (contados desde una fecha ancla), quincenal por **dos días fijos** (≠ 14 días) y mensual. El cobro previsto nunca se suma al saldo hasta que registras el ingreso.
 - **Fechas:** las fechas financieras se guardan como `YYYY-MM-DD` en la zona del usuario (por defecto `America/Monterrey`). Los instantes de auditoría (`createdAt`, `voidedAt`) se guardan en UTC. Cambiar la zona horaria no mueve eventos históricos.
 - **Anulación:** es lógica (`status: 'voided'`, `voidedAt`, motivo y quién anuló), idempotente y condicional sobre `status: 'active'`. Solo los ingresos y gastos ordinarios (sin vínculos) se editan directamente. Los movimientos vinculados se corrigen anulándolos y volviendo a registrarlos.
