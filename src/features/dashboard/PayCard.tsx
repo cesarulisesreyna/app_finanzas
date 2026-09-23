@@ -5,13 +5,12 @@ import { Card, CardContent } from '@/components/ui/misc';
 import { Money } from '@/components/common';
 import { useQuickEntry } from '@/features/transactions/QuickEntry';
 import { dateInTimeZone, formatYMDShort } from '@shared/dates';
-import { PAY_FREQUENCY_LABELS } from '@shared/periods';
 import type { DashboardDTO, ProfileDTO } from '@shared/domain';
 
 function scheduleText(p: ProfileDTO): string {
-  if (p.payFrequency === 'semimonthly') return `los días ${p.payDays[0]} y ${p.payDays[1]}`;
-  if (p.payFrequency === 'monthly') return `el día ${p.payDays[0]}`;
-  return PAY_FREQUENCY_LABELS[p.payFrequency].toLowerCase();
+  if (p.payFrequency === 'semimonthly') return `cada quincena, los días ${p.payDays[0]} y ${p.payDays[1]}`;
+  if (p.payFrequency === 'monthly') return `cada mes, el día ${p.payDays[0]}`;
+  return p.payFrequency === 'weekly' ? 'cada semana' : 'cada 14 días';
 }
 
 /**
@@ -31,14 +30,14 @@ export function PayCard({ dash, profile }: { dash: DashboardDTO; profile: Profil
   return (
     <Card>
       <CardContent className="flex flex-col gap-3">
-        <div className="flex items-start justify-between gap-3">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
           <div>
             <p className="flex items-center gap-1.5 text-sm font-semibold">
               <Banknote className="h-4 w-4 text-primary" aria-hidden /> Tu sueldo
             </p>
             {pay.amountCents !== null ? (
               <p className="text-sm text-muted-foreground">
-                Cobras <Money cents={pay.amountCents} className="font-semibold text-foreground" /> {PAY_FREQUENCY_LABELS[profile.payFrequency].toLowerCase()}, {scheduleText(profile)}.
+                Cobras <Money cents={pay.amountCents} className="font-semibold text-foreground" /> {scheduleText(profile)}.
               </p>
             ) : (
               <p className="text-sm text-muted-foreground">
@@ -49,11 +48,11 @@ export function PayCard({ dash, profile }: { dash: DashboardDTO; profile: Profil
               </p>
             )}
           </div>
-          <div className="text-right text-sm">
-            <p className="flex items-center justify-end gap-1 text-muted-foreground">
-              <CalendarDays className="h-4 w-4" aria-hidden /> Próximo cobro
+          <div className="flex items-center gap-1.5 text-sm sm:flex-col sm:items-end sm:gap-0">
+            <p className="flex shrink-0 items-center gap-1 text-muted-foreground">
+              <CalendarDays className="h-4 w-4" aria-hidden /> Próximo cobro:
             </p>
-            <p className="font-semibold">
+            <p className="font-semibold whitespace-nowrap">
               {formatYMDShort(pay.nextPayDate, false)}{' '}
               <span className="font-normal text-muted-foreground">
                 ({pay.daysUntilPay === 1 ? 'mañana' : `en ${pay.daysUntilPay} días`})

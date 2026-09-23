@@ -2,50 +2,73 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* Tokens de color (claro). Alto contraste, acento verde azulado. */
+/*
+ * Paleta de marca (azules) + escala de grises NEUTRA (sin tinte) para
+ * superficies, bordes y texto. El modo oscuro usa negros casi puros.
+ *   Zafiro #0077B6 · Surf #00B4D8 · Aguamarina #90E0EF · Turquesa #CAF0F8 · Índigo #023E8A
+ */
 :root {
-  --background: #f6f7f9;
-  --foreground: #0b1220;
+  --zafiro: #0077b6;
+  --surf: #00b4d8;
+  --aguamarina: #90e0ef;
+  --turquesa: #caf0f8;
+  --indigo: #023e8a;
+
+  --gray-50: #f7f7f8;
+  --gray-100: #eeeff0;
+  --gray-200: #dcdee0;
+  --gray-300: #c2c5c9;
+  --gray-400: #9a9ea4;
+  --gray-500: #73777d;
+  --gray-600: #55595e;
+  --gray-700: #3b3e42;
+  --gray-800: #24272b;
+  --gray-850: #16181b;
+  --gray-900: #0c0d0f;
+  --gray-950: #030405;
+
+  --background: #f5f6f7;
+  --foreground: var(--gray-950);
   --card: #ffffff;
-  --card-foreground: #0b1220;
-  --muted: #eef1f5;
-  --muted-foreground: #4b5563;
-  --border: #d9dee6;
-  --input: #c9d0da;
-  --primary: #0f766e;
+  --card-foreground: var(--gray-950);
+  --muted: var(--gray-100);
+  --muted-foreground: var(--gray-600);
+  --border: var(--gray-200);
+  --input: var(--gray-300);
+  --primary: var(--zafiro);
   --primary-foreground: #ffffff;
-  --accent: #e6f4f2;
-  --accent-foreground: #0b4f49;
-  --danger: #b91c1c;
+  --accent: var(--turquesa);
+  --accent-foreground: var(--indigo);
+  --danger: #c0262d;
   --danger-soft: #fdecec;
-  --warning: #92400e;
-  --warning-soft: #fff4e0;
-  --success: #15803d;
-  --success-soft: #e8f7ee;
-  --ring: #0f766e;
+  --warning: #9a5b00;
+  --warning-soft: #fff4de;
+  --success: #13804a;
+  --success-soft: #e6f6ed;
+  --ring: var(--zafiro);
   color-scheme: light;
 }
 
 .dark {
-  --background: #0b1220;
-  --foreground: #f1f5f9;
-  --card: #111a2e;
-  --card-foreground: #f1f5f9;
-  --muted: #1a2540;
-  --muted-foreground: #a8b3c7;
-  --border: #25324f;
-  --input: #34436a;
-  --primary: #2dd4bf;
-  --primary-foreground: #04201d;
-  --accent: #123a3a;
-  --accent-foreground: #b6f5ec;
-  --danger: #f87171;
-  --danger-soft: #3a1518;
-  --warning: #fbbf24;
-  --warning-soft: #3a2a0c;
-  --success: #4ade80;
-  --success-soft: #0f2e1d;
-  --ring: #2dd4bf;
+  --background: var(--gray-950);
+  --foreground: var(--gray-50);
+  --card: var(--gray-900);
+  --card-foreground: var(--gray-50);
+  --muted: var(--gray-850);
+  --muted-foreground: var(--gray-400);
+  --border: var(--gray-800);
+  --input: var(--gray-700);
+  --primary: var(--surf);
+  --primary-foreground: var(--gray-950);
+  --accent: #0a2240;
+  --accent-foreground: var(--aguamarina);
+  --danger: #ff6b6b;
+  --danger-soft: #2a0e10;
+  --warning: #ffc24b;
+  --warning-soft: #2a1f08;
+  --success: #3ddc84;
+  --success-soft: #0b2416;
+  --ring: var(--surf);
   color-scheme: dark;
 }
 
@@ -69,6 +92,23 @@
   --color-success: var(--success);
   --color-success-soft: var(--success-soft);
   --color-ring: var(--ring);
+  --color-zafiro: var(--zafiro);
+  --color-surf: var(--surf);
+  --color-aguamarina: var(--aguamarina);
+  --color-turquesa: var(--turquesa);
+  --color-indigo: var(--indigo);
+  --color-gray-50: var(--gray-50);
+  --color-gray-100: var(--gray-100);
+  --color-gray-200: var(--gray-200);
+  --color-gray-300: var(--gray-300);
+  --color-gray-400: var(--gray-400);
+  --color-gray-500: var(--gray-500);
+  --color-gray-600: var(--gray-600);
+  --color-gray-700: var(--gray-700);
+  --color-gray-800: var(--gray-800);
+  --color-gray-850: var(--gray-850);
+  --color-gray-900: var(--gray-900);
+  --color-gray-950: var(--gray-950);
   --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 }
 

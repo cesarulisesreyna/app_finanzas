@@ -46,7 +46,7 @@ export function DashboardPage() {
                 {dash.data.availableCents < 0 && (
                   <p className="mt-2 flex items-start gap-2 rounded-xl bg-danger-soft px-3 py-2 text-sm font-medium text-danger" role="alert">
                     <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-                    Déficit: tu ahorro reservado y tus compromisos pendientes superan tu saldo real.
+                    Te falta dinero: lo que apartaste para ahorro y tus pagos pendientes superan tu saldo.
                   </p>
                 )}
               </div>
@@ -65,7 +65,7 @@ export function DashboardPage() {
                 </div>
                 <div className="flex justify-between gap-2 text-muted-foreground">
                   <dt>
-                    − Compromisos hasta el {formatYMDShort(dash.data.horizon.to, false)}
+                    − Pagos pendientes hasta el {formatYMDShort(dash.data.horizon.to, false)}
                     {dash.data.estimatedCommitmentsCents > 0 && (
                       <span className="block text-xs">
                         incluye <Money cents={dash.data.estimatedCommitmentsCents} /> estimados
@@ -77,9 +77,6 @@ export function DashboardPage() {
                   </dd>
                 </div>
               </dl>
-              <p className="text-xs text-muted-foreground">
-                Próximo cobro previsto: {formatYMDShort(dash.data.horizon.nextPayDate)}. Los cobros previstos no se suman hasta registrarlos.
-              </p>
             </CardContent>
           </Card>
 

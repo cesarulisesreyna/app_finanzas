@@ -10,7 +10,8 @@ import { Money, useLookups } from '@/components/common';
 import { useFeedback } from '@/components/feedback';
 import { OccurrenceRow } from './OccurrenceRow';
 import { RuleFormSheet } from './RuleForm';
-import { DebtFormSheet } from '@/features/debts/DebtForm';
+import { DebtWizardSheet } from '@/features/debts/DebtWizard';
+import { RuleWizardSheet } from './RuleWizard';
 import { FREQUENCY_LABELS } from '@shared/recurrence';
 import { addDays, formatYMDShort, todayInTimeZone } from '@shared/dates';
 import type { RecurringRuleDTO } from '@shared/domain';
@@ -24,14 +25,14 @@ export function PaymentsPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader title="Pagos" subtitle="Vencimientos, compromisos recurrentes y deudas" />
+      <PageHeader title="Pagos" subtitle="Lo que vence, tus pagos recurrentes y tus deudas" />
       <Segmented
         label="Sección"
         value={tab}
         onChange={setTab}
         options={[
           { value: 'vencimientos', label: 'Vencimientos' },
-          { value: 'compromisos', label: 'Compromisos' },
+          { value: 'compromisos', label: 'Recurrentes' },
           { value: 'deudas', label: 'Deudas' },
         ]}
       />
@@ -63,7 +64,7 @@ function OccurrencesTab() {
   if ((occ.data?.items.length ?? 0) === 0) {
     return (
       <Card>
-        <Empty title="Sin vencimientos">Crea un compromiso recurrente en la pestaña Compromisos.</Empty>
+        <Empty title="Nada por vencer">Agrega tu renta, internet o suscripciones en la pestaña Recurrentes.</Empty>
       </Card>
     );
   }
@@ -110,7 +111,7 @@ function RulesTab() {
     const archiving = !r.archivedAt;
     if (archiving) {
       const ok = await confirm({
-        title: 'Desactivar compromiso',
+        title: `Desactivar ${r.name}`,
         description: `"${r.name}" dejará de generar vencimientos. El historial de pagos se conserva.`,
         confirmLabel: 'Desactivar',
       });
@@ -118,7 +119,7 @@ function RulesTab() {
     }
     try {
       await archive.mutateAsync({ id: r.id, archived: archiving });
-      toast(archiving ? 'Compromiso desactivado' : 'Compromiso reactivado');
+      toast(archiving ? `${r.name} desactivado` : `${r.name} reactivado`);
     } catch (err) {
       toast(errorMessage(err), { tone: 'error' });
     }
@@ -132,14 +133,14 @@ function RulesTab() {
           Mostrar desactivados
         </label>
         <Button onClick={() => setEditing('new')} disabled={!online}>
-          <Plus className="h-4 w-4" aria-hidden /> Nuevo compromiso
+          <Plus className="h-4 w-4" aria-hidden /> Nuevo pago recurrente
         </Button>
       </div>
       {rules.isLoading && <Loading />}
       {rules.isError && <ErrorState message={errorMessage(rules.error)} onRetry={() => rules.refetch()} />}
       {rules.data?.length === 0 && (
         <Card>
-          <Empty title="Sin compromisos">Registra renta, internet, celular, servicios o suscripciones.</Empty>
+          <Empty title="Aún no tienes pagos recurrentes">Agrega renta, internet, celular o suscripciones para no olvidarlos.</Empty>
         </Card>
       )}
       <ul className="flex flex-col gap-2">
@@ -185,7 +186,8 @@ function RulesTab() {
           </li>
         ))}
       </ul>
-      {editing && <RuleFormSheet rule={editing === 'new' ? undefined : editing} onClose={() => setEditing(null)} />}
+      {editing === 'new' && <RuleWizardSheet onClose={() => setEditing(null)} />}
+      {editing && editing !== 'new' && <RuleFormSheet rule={editing} onClose={() => setEditing(null)} />}
     </div>
   );
 }
@@ -245,7 +247,7 @@ function DebtsTab() {
           </li>
         ))}
       </ul>
-      {creating && <DebtFormSheet onClose={() => setCreating(false)} />}
+      {creating && <DebtWizardSheet onClose={() => setCreating(false)} />}
     </div>
   );
 }

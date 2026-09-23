@@ -15,11 +15,16 @@ test('login con Clerk → registrar gasto → saldo actualizado', async ({ page 
   await page.getByLabel(/contraseña/i).fill(process.env.E2E_CLERK_USER_PASSWORD!);
   await page.getByRole('button', { name: /continuar/i }).click();
 
-  const onboarding = page.getByRole('heading', { name: 'Bienvenido a Mis Finanzas' });
+  const onboarding = page.getByRole('heading', { name: '¿Cómo te llamas?' });
   const dashboard = page.getByText('Disponible para gastar (calculado)');
   await expect(onboarding.or(dashboard)).toBeVisible({ timeout: 30_000 });
   if (await onboarding.isVisible()) {
+    await page.locator('#ob-name').fill('Prueba');
+    await page.getByRole('button', { name: 'Siguiente' }).click();
+    await page.getByRole('button', { name: 'Siguiente' }).click();
+    await page.getByRole('button', { name: 'Omitir' }).click();
     await page.locator('#ob-bal').fill('1000');
+    await page.getByRole('button', { name: 'Siguiente' }).click();
     await page.getByRole('button', { name: 'Comenzar' }).click();
   }
   await expect(dashboard).toBeVisible();

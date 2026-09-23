@@ -6,8 +6,14 @@ test.skip(!!process.env.E2E_BASE_URL, 'Solo contra el entorno local dev:e2e');
 async function signInAndSetup(page: Page, user: string, balance: string) {
   await page.goto(`/entrar?user=${user}`);
   await page.getByRole('button', { name: 'Entrar como usuario de prueba' }).click();
-  await expect(page.getByRole('heading', { name: 'Bienvenido a Mis Finanzas' })).toBeVisible();
+  // Configuración por pasos: nombre → frecuencia → sueldo (omitido) → saldo → ahorro.
+  await expect(page.getByRole('heading', { name: '¿Cómo te llamas?' })).toBeVisible();
+  await page.getByRole('button', { name: 'Siguiente' }).click();
+  await expect(page.getByRole('heading', { name: '¿Cada cuándo te pagan?' })).toBeVisible();
+  await page.getByRole('button', { name: 'Siguiente' }).click();
+  await page.getByRole('button', { name: 'Omitir' }).click();
   await page.locator('#ob-bal').fill(balance);
+  await page.getByRole('button', { name: 'Siguiente' }).click();
   await page.getByRole('button', { name: 'Comenzar' }).click();
   await expect(page.getByText('Disponible para gastar (calculado)')).toBeVisible();
 }
@@ -34,9 +40,13 @@ test('login → configuración → registrar gasto → comprobar saldo', async (
 test('configurar desde el sueldo: «tengo todo mi pago» y gasto diario', async ({ page }, info) => {
   await page.goto(`/entrar?user=pay_${info.project.name}_${Date.now()}`);
   await page.getByRole('button', { name: 'Entrar como usuario de prueba' }).click();
+  await page.getByRole('button', { name: 'Siguiente' }).click();
+  await page.getByRole('button', { name: 'Siguiente' }).click();
   await page.locator('#ob-pay').fill('12500');
-  await page.getByRole('radio', { name: 'Tengo todo mi pago' }).click();
-  await expect(page.getByText('Empezarás con')).toContainText('$12,500.00');
+  await page.getByRole('button', { name: 'Siguiente' }).click();
+  await page.getByRole('radio', { name: /Todo mi pago/ }).click();
+  await page.getByRole('button', { name: 'Siguiente' }).click();
+  await expect(page.getByText(/Empiezas con/)).toContainText('$12,500.00');
   await page.getByRole('button', { name: 'Comenzar' }).click();
 
   await expect(page.getByText('Tu sueldo', { exact: true })).toBeVisible();
@@ -45,6 +55,33 @@ test('configurar desde el sueldo: «tengo todo mi pago» y gasto diario', async 
   // El saldo inicial ya incluye el pago de este periodo: no debe pedir registrarlo otra vez.
   await expect(page.getByRole('button', { name: 'Registrar sueldo' })).toHaveCount(0);
   await expect(page.getByText(/Tu sueldo se sumará automáticamente el/)).toBeVisible();
+});
+
+test('nueva deuda por pasos con pago fijo', async ({ page }, info) => {
+  await signInAndSetup(page, `debt_${info.project.name}_${Date.now()}`, '5000');
+  await page.goto('/pagos?tab=deudas');
+  await page.getByRole('button', { name: 'Nueva deuda' }).click();
+
+  await expect(page.getByRole('heading', { name: '¿A quién o qué le debes?' })).toBeVisible();
+  await page.locator('#dw-name').fill('Tarjeta Oro');
+  await page.getByRole('button', { name: 'Siguiente' }).click();
+  await page.locator('#dw-owed').fill('9000');
+  await page.getByRole('button', { name: 'Siguiente' }).click();
+  await page.getByRole('radio', { name: /Pago una cantidad fija/ }).click();
+  await page.getByRole('button', { name: 'Siguiente' }).click();
+  await page.locator('#dw-pay').fill('1500');
+  await page.getByRole('button', { name: 'Siguiente' }).click();
+  await page.getByRole('button', { name: 'En una semana' }).click();
+  await page.getByRole('button', { name: 'Siguiente' }).click();
+  await page.getByRole('button', { name: 'Omitir' }).click();
+  await expect(page.getByRole('heading', { name: 'Revisa tu deuda' })).toBeVisible();
+  await page.getByRole('button', { name: 'Guardar deuda' }).click();
+
+  await expect(page.getByText('Deuda guardada')).toBeVisible();
+  await expect(page.getByText('Tarjeta Oro')).toBeVisible();
+  await expect(page.getByText('$9,000.00').first()).toBeVisible();
+  await page.goto('/pagos?tab=vencimientos');
+  await expect(page.getByText('Pago Tarjeta Oro').first()).toBeVisible();
 });
 
 test('rutas profundas recargan y la API sigue respondiendo como API', async ({ page, request }, info) => {

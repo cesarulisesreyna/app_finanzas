@@ -4,10 +4,10 @@ import { mkdir } from 'node:fs/promises';
 
 const mark = (size: number, pad: number, radius: number) => `
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}">
-  <rect width="${size}" height="${size}" rx="${radius}" fill="#0f766e"/>
+  <rect width="${size}" height="${size}" rx="${radius}" fill="#0077b6"/>
   <g transform="translate(${pad} ${pad}) scale(${(size - pad * 2) / 64})">
     <path d="M14 44V22l10 12 8-10 8 10 10-12v22" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
-    <circle cx="50" cy="16" r="5" fill="#99f6e4"/>
+    <circle cx="50" cy="16" r="5" fill="#90e0ef"/>
   </g>
 </svg>`;
 

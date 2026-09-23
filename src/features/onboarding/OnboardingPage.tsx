@@ -1,19 +1,16 @@
-import { useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { z } from 'zod';
-import { useAppAuth } from '@/lib/auth';
+import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Button } from '@/components/ui/button';
+import { useAppAuth } from '@/lib/auth';
 import { Field, Input, Select } from '@/components/ui/input';
-import { Card, CardContent, Segmented } from '@/components/ui/misc';
 import { AmountInput, Money } from '@/components/common';
+import { Choices, Wizard, type WizardStep } from '@/components/wizard';
 import { useFeedback } from '@/components/feedback';
 import { api, errorMessage } from '@/lib/api-client';
 import { useOnline } from '@/lib/online';
 import { qk } from '@/lib/queries';
 import { useApplyTheme } from '@/app/theme';
-import { ACCOUNT_TYPES, ACCOUNT_TYPE_LABELS, type ProfileDTO } from '@shared/domain';
-import { PAY_FREQUENCIES, PAY_FREQUENCY_LABELS, currentPayPeriod, type PaySchedule } from '@shared/periods';
+import type { ProfileDTO } from '@shared/domain';
+import { currentPayPeriod, type PayFrequency, type PaySchedule } from '@shared/periods';
 import { DEFAULT_TIME_ZONE, formatYMDShort, isValidYMD, todayInTimeZone } from '@shared/dates';
 import { parseAmountToCents } from '@shared/money';
 
@@ -27,51 +24,6 @@ export const TIME_ZONES = [
   { value: 'America/Tijuana', label: 'Tijuana (noroeste)' },
 ];
 
-const signedAmount = z.string().refine((v) => {
-  const t = v.trim();
-  const neg = t.startsWith('-');
-  return t === '' || parseAmountToCents(neg ? t.slice(1) : t) !== null;
-}, { error: 'Importe inválido (máximo dos decimales)' });
-
-const optionalAmount = z.string().refine((v) => v.trim() === '' || parseAmountToCents(v) !== null, {
-  error: 'Importe inválido (máximo dos decimales)',
-});
-
-const schema = z
-  .object({
-    displayName: z.string().trim().min(1, { error: 'Escribe tu nombre' }).max(60),
-    payFrequency: z.enum(PAY_FREQUENCIES),
-    payDay1: z.string(),
-    payDay2: z.string(),
-    payAnchorDate: z.string(),
-    payAmount: optionalAmount,
-    accountName: z.string().trim().min(1, { error: 'Nombre de la cuenta' }).max(60),
-    accountType: z.enum(ACCOUNT_TYPES),
-    haveAll: z.enum(['all', 'other']),
-    autoSalary: z.boolean(),
-    openingBalance: signedAmount,
-    savingsTargetPercent: z.string().refine((v) => v === '' || (/^\d{1,3}(\.\d{1,2})?$/.test(v) && Number(v) <= 100), {
-      error: 'Porcentaje entre 0 y 100',
-    }),
-    timeZone: z.string().min(1),
-  })
-  .superRefine((v, ctx) => {
-    const day = (s: string) => /^\d{1,2}$/.test(s) && Number(s) >= 1 && Number(s) <= 31;
-    if ((v.payFrequency === 'monthly' || v.payFrequency === 'semimonthly') && !day(v.payDay1)) {
-      ctx.addIssue({ code: 'custom', path: ['payDay1'], message: 'Día entre 1 y 31' });
-    }
-    if (v.payFrequency === 'semimonthly' && (!day(v.payDay2) || v.payDay2 === v.payDay1)) {
-      ctx.addIssue({ code: 'custom', path: ['payDay2'], message: 'Segundo día distinto, entre 1 y 31' });
-    }
-    if ((v.payFrequency === 'weekly' || v.payFrequency === 'biweekly') && !isValidYMD(v.payAnchorDate)) {
-      ctx.addIssue({ code: 'custom', path: ['payAnchorDate'], message: 'Indica una fecha de cobro' });
-    }
-    if (v.haveAll === 'all' && !(parseAmountToCents(v.payAmount) ?? 0)) {
-      ctx.addIssue({ code: 'custom', path: ['payAmount'], message: 'Escribe cuánto te pagan' });
-    }
-  });
-type FormValues = z.infer<typeof schema>;
-
 export function toCentsSigned(v: string): number {
   const t = v.trim();
   if (t === '') return 0;
@@ -80,19 +32,14 @@ export function toCentsSigned(v: string): number {
   return neg ? -c : c;
 }
 
-function paySchedule(v: Pick<FormValues, 'payFrequency' | 'payDay1' | 'payDay2' | 'payAnchorDate'>, today: string): PaySchedule {
-  const payDays =
-    v.payFrequency === 'semimonthly'
-      ? [Number(v.payDay1), Number(v.payDay2)].sort((a, b) => a - b)
-      : v.payFrequency === 'monthly'
-        ? [Number(v.payDay1)]
-        : [];
-  const payAnchorDate =
-    v.payFrequency === 'weekly' || v.payFrequency === 'biweekly'
-      ? v.payAnchorDate
-      : `${today.slice(0, 8)}${String(Math.min(payDays[0] ?? 1, 28)).padStart(2, '0')}`;
-  return { payFrequency: v.payFrequency, payDays, payAnchorDate };
-}
+const FREQ_OPTIONS: { value: PayFrequency; label: string; description: string }[] = [
+  { value: 'semimonthly', label: 'Cada quincena', description: 'Dos días fijos del mes' },
+  { value: 'monthly', label: 'Cada mes', description: 'Un día fijo' },
+  { value: 'biweekly', label: 'Cada 14 días', description: 'Cada dos semanas' },
+  { value: 'weekly', label: 'Cada semana', description: 'El mismo día' },
+];
+
+const SAVE_OPTIONS = ['0', '5', '10', '15', '20', '25'] as const;
 
 export function OnboardingPage() {
   useApplyTheme(undefined);
@@ -102,198 +49,229 @@ export function OnboardingPage() {
   const online = useOnline();
   const today = todayInTimeZone(DEFAULT_TIME_ZONE);
 
-  const {
-    register,
-    handleSubmit,
-    watch,
-    setValue,
-    formState: { errors, isSubmitting },
-  } = useForm<FormValues>({
-    resolver: zodResolver(schema),
-    defaultValues: {
-      displayName: auth.firstName ?? '',
-      payFrequency: 'semimonthly',
-      payDay1: '15',
-      payDay2: '30',
-      payAnchorDate: today,
-      payAmount: '',
-      accountName: 'Cuenta principal',
-      accountType: 'payroll',
-      haveAll: 'other',
-      autoSalary: true,
-      openingBalance: '',
-      savingsTargetPercent: '10',
-      timeZone: DEFAULT_TIME_ZONE,
-    },
-  });
-  const freq = watch('payFrequency');
-  const haveAll = watch('haveAll');
-  const payAmountCents = parseAmountToCents(watch('payAmount')) ?? 0;
+  const [step, setStep] = useState(0);
+  const [name, setName] = useState(auth.firstName ?? '');
+  const [freq, setFreq] = useState<PayFrequency>('semimonthly');
+  const [days, setDays] = useState({ d1: '15', d2: '30' });
+  const [anchor, setAnchor] = useState(today);
+  const [pay, setPay] = useState('');
+  const [autoSalary, setAutoSalary] = useState(true);
+  const [haveAll, setHaveAll] = useState<'all' | 'other' | ''>('');
+  const [balance, setBalance] = useState('');
+  const [accountName, setAccountName] = useState('Cuenta principal');
+  const [savePct, setSavePct] = useState<(typeof SAVE_OPTIONS)[number]>('10');
+  const [timeZone, setTimeZone] = useState(DEFAULT_TIME_ZONE);
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
 
-  // Fecha del último cobro según lo capturado, para preguntar "¿cuánto te queda de ese pago?".
-  const values = watch();
-  const validSchedule =
-    freq === 'weekly' || freq === 'biweekly'
-      ? isValidYMD(values.payAnchorDate)
-      : /^\d{1,2}$/.test(values.payDay1) && (freq !== 'semimonthly' || /^\d{1,2}$/.test(values.payDay2));
-  const lastPayDate = validSchedule ? currentPayPeriod(paySchedule(values, today), today).from : null;
+  const payCents = parseAmountToCents(pay) ?? 0;
+  const validDay = (s: string) => /^\d{1,2}$/.test(s) && +s >= 1 && +s <= 31;
+  const schedule = (): PaySchedule => {
+    const payDays = freq === 'semimonthly' ? [+days.d1, +days.d2].sort((a, b) => a - b) : freq === 'monthly' ? [+days.d1] : [];
+    const payAnchorDate =
+      freq === 'weekly' || freq === 'biweekly' ? anchor : `${today.slice(0, 8)}${String(Math.min(payDays[0] ?? 1, 28)).padStart(2, '0')}`;
+    return { payFrequency: freq, payDays, payAnchorDate };
+  };
+  const scheduleValid =
+    freq === 'weekly' || freq === 'biweekly' ? isValidYMD(anchor) : validDay(days.d1) && (freq !== 'semimonthly' || (validDay(days.d2) && days.d1 !== days.d2));
+  const lastPayDate = scheduleValid ? currentPayPeriod(schedule(), today).from : null;
 
-  const onSubmit = handleSubmit(async (v) => {
-    const schedule = paySchedule(v, today);
-    const payAmount = parseAmountToCents(v.payAmount);
-    const opening = v.haveAll === 'all' ? (payAmount ?? 0) : toCentsSigned(v.openingBalance);
+  const fail = (m: string) => {
+    setError(m);
+    return false;
+  };
+  const ok = () => {
+    setError(null);
+    return true;
+  };
+  const errorLine = error && (
+    <p className="text-sm text-danger" role="alert">
+      {error}
+    </p>
+  );
+
+  const finish = async () => {
+    setSaving(true);
     try {
       const res = await api.put<{ profile: ProfileDTO }>('/profile', {
-        displayName: v.displayName,
-        timeZone: v.timeZone,
-        ...schedule,
-        payAmountCents: payAmount && payAmount > 0 ? payAmount : null,
-        autoSalary: !!payAmount && v.autoSalary,
-        savingsTargetPercent: v.savingsTargetPercent === '' ? 0 : Number(v.savingsTargetPercent),
-        initialAccount: { name: v.accountName, type: v.accountType, openingBalanceCents: opening },
+        displayName: name.trim(),
+        timeZone,
+        ...schedule(),
+        payAmountCents: payCents > 0 ? payCents : null,
+        autoSalary: payCents > 0 && autoSalary,
+        savingsTargetPercent: Number(savePct),
+        initialAccount: {
+          name: accountName.trim() || 'Cuenta principal',
+          type: 'payroll',
+          openingBalanceCents: haveAll === 'all' ? payCents : toCentsSigned(balance),
+        },
       });
       qc.setQueryData(qk.profile, res.profile);
       await qc.invalidateQueries({ predicate: (q) => q.queryKey[0] !== 'profile' });
-      toast('¡Listo! Tu cuenta está configurada');
+      toast(`¡Listo, ${name.trim()}! Ya puedes registrar tus gastos`);
     } catch (err) {
       toast(errorMessage(err), { tone: 'error' });
+    } finally {
+      setSaving(false);
     }
-  });
+  };
 
-  return (
-    <div className="mx-auto max-w-lg px-4 py-8">
-      <h1 className="text-2xl font-bold">Bienvenido a Mis Finanzas</h1>
-      <p className="mt-1 text-muted-foreground">Partimos de tu sueldo. Podrás cambiar todo después en Ajustes.</p>
-      <form onSubmit={onSubmit} noValidate className="mt-6 flex flex-col gap-5">
-        <Card>
-          <CardContent className="flex flex-col gap-4">
-            <Field label="Tu nombre" htmlFor="ob-name" error={errors.displayName?.message}>
-              <Input id="ob-name" autoComplete="given-name" {...register('displayName')} />
-            </Field>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardContent className="flex flex-col gap-4">
-            <h2 className="font-semibold">1. Tu sueldo</h2>
-            <Field label="¿Cada cuándo te pagan?" htmlFor="ob-freq">
-              <Select id="ob-freq" {...register('payFrequency')}>
-                {PAY_FREQUENCIES.map((f) => (
-                  <option key={f} value={f}>
-                    {PAY_FREQUENCY_LABELS[f]}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            {(freq === 'monthly' || freq === 'semimonthly') && (
-              <div className="grid grid-cols-2 gap-3">
-                <Field label={freq === 'semimonthly' ? 'Primer día de pago' : 'Día de pago'} htmlFor="ob-d1" error={errors.payDay1?.message}>
-                  <Input id="ob-d1" inputMode="numeric" {...register('payDay1')} />
-                </Field>
-                {freq === 'semimonthly' && (
-                  <Field label="Segundo día de pago" htmlFor="ob-d2" error={errors.payDay2?.message}>
-                    <Input id="ob-d2" inputMode="numeric" {...register('payDay2')} />
-                  </Field>
-                )}
-              </div>
-            )}
-            {(freq === 'weekly' || freq === 'biweekly') && (
-              <Field label="Una fecha en la que te pagaron (o te pagarán)" htmlFor="ob-anchor" error={errors.payAnchorDate?.message}>
-                <Input id="ob-anchor" type="date" {...register('payAnchorDate')} />
+  const steps: WizardStep[] = [
+    {
+      id: 'name',
+      question: '¿Cómo te llamas?',
+      hint: 'Vamos a preparar tu app en menos de un minuto.',
+      validate: () => (name.trim() ? ok() : fail('Escribe tu nombre')),
+      content: (
+        <>
+          <Input id="ob-name" aria-label="Tu nombre" autoComplete="given-name" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} />
+          {errorLine}
+        </>
+      ),
+    },
+    {
+      id: 'freq',
+      question: '¿Cada cuándo te pagan?',
+      validate: () => (scheduleValid ? ok() : fail(freq === 'semimonthly' ? 'Indica dos días distintos, entre 1 y 31' : 'Revisa el día de pago')),
+      content: (
+        <>
+          <Choices<PayFrequency> label="Frecuencia de pago" value={freq} onChange={setFreq} options={FREQ_OPTIONS} />
+          {(freq === 'semimonthly' || freq === 'monthly') && (
+            <div className="grid grid-cols-2 gap-3">
+              <Field label={freq === 'semimonthly' ? 'Primer día' : 'Día de pago'} htmlFor="ob-d1">
+                <Input id="ob-d1" inputMode="numeric" value={days.d1} onChange={(e) => setDays((d) => ({ ...d, d1: e.target.value }))} />
               </Field>
-            )}
-            <Field
-              label="¿Cuánto te pagan cada vez? (neto)"
-              htmlFor="ob-pay"
-              error={errors.payAmount?.message}
-              hint="Lo que te llega a la cuenta."
-            >
-              <AmountInput id="ob-pay" {...register('payAmount')} />
+              {freq === 'semimonthly' && (
+                <Field label="Segundo día" htmlFor="ob-d2">
+                  <Input id="ob-d2" inputMode="numeric" value={days.d2} onChange={(e) => setDays((d) => ({ ...d, d2: e.target.value }))} />
+                </Field>
+              )}
+            </div>
+          )}
+          {(freq === 'weekly' || freq === 'biweekly') && (
+            <Field label="Una fecha en la que te pagaron" htmlFor="ob-anchor">
+              <Input id="ob-anchor" type="date" value={anchor} onChange={(e) => setAnchor(e.target.value)} />
             </Field>
-            <label className="flex items-start gap-2 text-sm">
-              <input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0" {...register('autoSalary')} />
-              <span>
-                <strong>Sumar mi sueldo automáticamente</strong> cada día de pago. Si un día te pagan distinto o no te pagan, lo
-                corriges en Movimientos.
-              </span>
-            </label>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardContent className="flex flex-col gap-4">
-            <h2 className="font-semibold">2. ¿Cuánto tienes hoy?</h2>
-            {lastPayDate && (
-              <p className="-mt-2 text-sm text-muted-foreground">
-                Tu último pago fue el <strong>{formatYMDShort(lastPayDate)}</strong>. ¿Te queda todo o ya gastaste algo?
-              </p>
-            )}
-            <Segmented
+          )}
+          {errorLine}
+        </>
+      ),
+    },
+    {
+      id: 'pay',
+      question: '¿Cuánto te pagan cada vez?',
+      hint: 'Lo que te llega a la cuenta. Si varía, pon un promedio; puedes omitirlo.',
+      optional: true,
+      onSkip: () => {
+        setPay('');
+        if (haveAll === 'all') setHaveAll('');
+      },
+      validate: () => (payCents > 0 ? ok() : fail('Escribe cuánto te pagan o pulsa «Omitir»')),
+      content: (
+        <>
+          <AmountInput id="ob-pay" aria-label="Cuánto te pagan" large value={pay} onChange={(e) => setPay(e.target.value)} />
+          <label className="flex items-start gap-2 text-sm">
+            <input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0" checked={autoSalary} onChange={(e) => setAutoSalary(e.target.checked)} />
+            <span>Sumarlo solo cada día de pago. Si un día cambia, lo ajustas en Movimientos.</span>
+          </label>
+          {errorLine}
+        </>
+      ),
+    },
+    {
+      id: 'balance',
+      question: '¿Cuánto tienes hoy?',
+      hint: lastPayDate ? `Tu último pago fue el ${formatYMDShort(lastPayDate)}.` : undefined,
+      validate: () => {
+        if (payCents > 0 && !haveAll) return fail('Elige una opción');
+        if (haveAll !== 'all' && balance.trim() !== '' && parseAmountToCents(balance.trim().replace(/^-/, '')) === null) {
+          return fail('Importe inválido (máximo dos decimales)');
+        }
+        return ok();
+      },
+      content: (
+        <>
+          {payCents > 0 && (
+            <Choices<'all' | 'other'>
               label="¿Cuánto te queda?"
               value={haveAll}
-              onChange={(v) => {
-                setValue('haveAll', v, { shouldValidate: false });
-                if (v === 'all' && payAmountCents > 0) setValue('openingBalance', '');
-              }}
+              onChange={setHaveAll}
               options={[
-                { value: 'all', label: 'Tengo todo mi pago' },
-                { value: 'other', label: 'Tengo otra cantidad' },
+                { value: 'all', label: 'Todo mi pago', description: `Empiezo con ${formatShort(payCents)}` },
+                { value: 'other', label: 'Otra cantidad', description: 'Ya gasté algo, o tengo más' },
               ]}
             />
-            {haveAll === 'all' ? (
-              <p className="rounded-xl bg-accent px-3 py-2 text-sm text-accent-foreground">
-                {payAmountCents > 0 ? (
-                  <>
-                    Empezarás con <Money cents={payAmountCents} className="font-bold" /> en tu cuenta.
-                  </>
-                ) : (
-                  'Escribe arriba cuánto te pagan.'
-                )}
-              </p>
-            ) : (
-              <Field label="¿Cuánto tienes ahora en tu cuenta?" htmlFor="ob-bal" error={errors.openingBalance?.message} hint="Si ya gastaste parte de tu pago, escribe lo que te queda.">
-                <AmountInput id="ob-bal" {...register('openingBalance')} />
-              </Field>
-            )}
-            <div className="grid grid-cols-2 gap-3">
-              <Field label="Nombre de la cuenta" htmlFor="ob-acc" error={errors.accountName?.message}>
-                <Input id="ob-acc" {...register('accountName')} />
-              </Field>
-              <Field label="Tipo" htmlFor="ob-acc-type">
-                <Select id="ob-acc-type" {...register('accountType')}>
-                  {ACCOUNT_TYPES.map((t) => (
-                    <option key={t} value={t}>
-                      {ACCOUNT_TYPE_LABELS[t]}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardContent className="flex flex-col gap-4">
-            <h2 className="font-semibold">3. Ahorro y zona horaria</h2>
-            <Field label="¿Qué porcentaje de cada pago quieres ahorrar?" htmlFor="ob-pct" error={errors.savingsTargetPercent?.message}>
-              <Input id="ob-pct" inputMode="decimal" {...register('savingsTargetPercent')} />
+          )}
+          {(payCents === 0 || haveAll === 'other') && (
+            <Field label="Dinero en tu cuenta ahora" htmlFor="ob-bal">
+              <AmountInput id="ob-bal" large value={balance} onChange={(e) => setBalance(e.target.value)} />
             </Field>
-            <Field label="Zona horaria" htmlFor="ob-tz">
-              <Select id="ob-tz" {...register('timeZone')}>
-                {TIME_ZONES.map((z) => (
-                  <option key={z.value} value={z.value}>
-                    {z.label}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-          </CardContent>
-        </Card>
+          )}
+          <Field label="Nombre de tu cuenta" htmlFor="ob-acc" hint="Luego puedes agregar efectivo u otras cuentas.">
+            <Input id="ob-acc" value={accountName} maxLength={60} onChange={(e) => setAccountName(e.target.value)} />
+          </Field>
+          {errorLine}
+        </>
+      ),
+    },
+    {
+      id: 'save',
+      question: '¿Cuánto quieres ahorrar de cada pago?',
+      hint: 'Cuando entre tu sueldo te sugeriremos apartarlo. Nunca se aparta sin tu confirmación.',
+      content: (
+        <>
+          <Choices<(typeof SAVE_OPTIONS)[number]>
+            label="Porcentaje de ahorro"
+            columns={3}
+            value={savePct}
+            onChange={setSavePct}
+            options={SAVE_OPTIONS.map((p) => ({
+              value: p,
+              label: p === '0' ? 'Nada' : `${p}%`,
+              description: payCents > 0 && p !== '0' ? formatShort(Math.floor((payCents * +p) / 100)) : undefined,
+            }))}
+          />
+          <Field label="Zona horaria" htmlFor="ob-tz">
+            <Select id="ob-tz" value={timeZone} onChange={(e) => setTimeZone(e.target.value)}>
+              {TIME_ZONES.map((z) => (
+                <option key={z.value} value={z.value}>
+                  {z.label}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          {payCents > 0 && haveAll && (
+            <p className="rounded-xl bg-accent px-3 py-2 text-sm text-accent-foreground">
+              Empiezas con <Money cents={haveAll === 'all' ? payCents : toCentsSigned(balance)} className="font-bold" /> y cobras{' '}
+              <Money cents={payCents} className="font-bold" /> {FREQ_OPTIONS.find((f) => f.value === freq)?.label.toLowerCase()}.
+            </p>
+          )}
+        </>
+      ),
+    },
+  ];
 
-        <Button type="submit" size="lg" disabled={isSubmitting || !online}>
-          {isSubmitting ? 'Guardando…' : 'Comenzar'}
-        </Button>
-      </form>
+  return (
+    <div className="mx-auto flex min-h-dvh max-w-md flex-col px-4 py-8">
+      <div className="mb-8 flex items-center gap-2 font-bold">
+        <img src="/icons/favicon.svg" alt="" className="h-8 w-8" /> Mis Finanzas
+      </div>
+      <Wizard
+        steps={steps}
+        index={step}
+        onIndexChange={(n) => {
+          setError(null);
+          setStep(n);
+        }}
+        finishLabel="Comenzar"
+        pending={saving}
+        disabled={!online}
+        onFinish={finish}
+      />
     </div>
   );
+}
+
+function formatShort(cents: number): string {
+  return new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN', maximumFractionDigits: 0 }).format(Math.floor(cents / 100));
 }

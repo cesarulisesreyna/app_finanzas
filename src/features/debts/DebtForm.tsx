@@ -41,7 +41,7 @@ const createSchema = z
     if (v.schedule) {
       if (!v.expected.trim()) ctx.addIssue({ code: 'custom', path: ['expected'], message: 'Indica el pago esperado' });
       if (!v.frequency) ctx.addIssue({ code: 'custom', path: ['frequency'], message: 'Indica la frecuencia' });
-      if (v.frequency === 'semimonthly') ctx.addIssue({ code: 'custom', path: ['frequency'], message: 'Para dos días fijos crea el compromiso desde Pagos' });
+      if (v.frequency === 'semimonthly') ctx.addIssue({ code: 'custom', path: ['frequency'], message: 'Para dos días fijos usa «Nueva deuda» en Pagos' });
       if (!v.firstDueDate) ctx.addIssue({ code: 'custom', path: ['firstDueDate'], message: 'Indica el primer vencimiento' });
       if (!v.accountId) ctx.addIssue({ code: 'custom', path: ['accountId'], message: 'Elige una cuenta' });
     }

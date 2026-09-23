@@ -12,7 +12,7 @@ export function applyTheme(theme: Theme) {
   const dark = theme === 'dark' || (theme === 'system' && systemPrefersDark());
   document.documentElement.classList.toggle('dark', dark);
   const meta = document.querySelector('meta[name="theme-color"]');
-  meta?.setAttribute('content', dark ? '#0b1220' : '#f6f7f9');
+  meta?.setAttribute('content', dark ? '#030405' : '#f5f6f7');
 }
 
 /**

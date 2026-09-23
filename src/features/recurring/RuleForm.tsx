@@ -104,7 +104,7 @@ function RuleFormSheetForm({ rule, onClose }: { rule?: RecurringRuleDTO; onClose
     setSaving(true);
     try {
       await save.mutateAsync(v);
-      toast(rule ? 'Compromiso actualizado' : 'Compromiso creado');
+      toast(rule ? 'Pago recurrente actualizado' : 'Pago recurrente creado');
       onClose();
     } catch (err) {
       toast(errorMessage(err), { tone: 'error' });
@@ -114,7 +114,7 @@ function RuleFormSheetForm({ rule, onClose }: { rule?: RecurringRuleDTO; onClose
   });
 
   return (
-    <Sheet open onOpenChange={(o) => !o && onClose()} title={rule ? 'Editar compromiso' : 'Nuevo compromiso'} description="Renta, servicios, suscripciones o cuotas de deuda.">
+    <Sheet open onOpenChange={(o) => !o && onClose()} title={rule ? 'Editar pago recurrente' : 'Nuevo pago recurrente'}>
       <form onSubmit={onSubmit} className="flex flex-col gap-4" noValidate>
         <Field label="Nombre" htmlFor="rf-name" error={errors.name?.message}>
           <Input id="rf-name" placeholder="Internet, renta, Netflix…" {...register('name')} />

@@ -14,6 +14,7 @@ import { Badge, Card, CardContent, Empty, ErrorState, Loading, PageHeader, Progr
 import { AmountInput, Money, useLookups, withFormData } from '@/components/common';
 import { useFeedback } from '@/components/feedback';
 import { amountField } from '@/features/transactions/QuickEntry';
+import { GoalWizardSheet } from './GoalWizard';
 import { centsToDecimalString, formatMXN, parseAmountToCents } from '@shared/money';
 import { formatYMDShort, isValidYMD, todayInTimeZone } from '@shared/dates';
 import type { SavingsGoalDTO } from '@shared/domain';
@@ -123,7 +124,8 @@ export function SavingsPage() {
           </Card>
         ))}
       </div>
-      {editing && <GoalFormSheet goal={editing === 'new' ? undefined : editing} onClose={() => setEditing(null)} />}
+      {editing === 'new' && <GoalWizardSheet onClose={() => setEditing(null)} />}
+      {editing && editing !== 'new' && <GoalFormSheet goal={editing} onClose={() => setEditing(null)} />}
       {moving && <MoveSheet goal={moving.goal} mode={moving.mode} onClose={() => setMoving(null)} />}
     </div>
   );

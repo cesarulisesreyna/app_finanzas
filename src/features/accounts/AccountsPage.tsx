@@ -1,21 +1,17 @@
 import { useState } from 'react';
-import { useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { z } from 'zod';
 import { Archive, ArrowLeftRight, Pencil, Plus, RotateCcw, Star } from 'lucide-react';
 import { useAccounts, useFinanceMutation } from '@/lib/queries';
 import { api, errorMessage } from '@/lib/api-client';
 import { useOnline } from '@/lib/online';
 import { Button } from '@/components/ui/button';
 import { Sheet } from '@/components/ui/sheet';
-import { Field, Input, Select } from '@/components/ui/input';
+import { Field, Input } from '@/components/ui/input';
 import { Badge, Card, CardContent, Empty, ErrorState, Loading, PageHeader } from '@/components/ui/misc';
-import { AmountInput, Money } from '@/components/common';
+import { Money } from '@/components/common';
 import { useFeedback } from '@/components/feedback';
 import { TransferSheet } from '@/features/transactions/TransactionsPage';
-import { toCentsSigned } from '@/features/onboarding/OnboardingPage';
-import { ACCOUNT_TYPES, ACCOUNT_TYPE_LABELS, type AccountDTO } from '@shared/domain';
-import { parseAmountToCents } from '@shared/money';
+import { AccountWizardSheet } from './AccountWizard';
+import { ACCOUNT_TYPE_LABELS, type AccountDTO } from '@shared/domain';
 
 export function AccountsPage() {
   const [showArchived, setShowArchived] = useState(false);
@@ -126,72 +122,10 @@ export function AccountsPage() {
           </li>
         ))}
       </ul>
-      {creating && <AccountFormSheet onClose={() => setCreating(false)} />}
+      {creating && <AccountWizardSheet onClose={() => setCreating(false)} />}
       {renaming && <RenameSheet account={renaming} onClose={() => setRenaming(null)} />}
       {transfer && <TransferSheet onClose={() => setTransfer(false)} />}
     </div>
-  );
-}
-
-const createSchema = z.object({
-  name: z.string().trim().min(1, { error: 'Requerido' }).max(60),
-  type: z.enum(ACCOUNT_TYPES),
-  opening: z.string().refine((v) => {
-    const t = v.trim();
-    return t === '' || parseAmountToCents(t.startsWith('-') ? t.slice(1) : t) !== null;
-  }, { error: 'Importe inválido' }),
-  isDefault: z.boolean(),
-});
-
-function AccountFormSheet({ onClose }: { onClose: () => void }) {
-  const { toast } = useFeedback();
-  const online = useOnline();
-  const {
-    register,
-    handleSubmit,
-    formState: { errors, isSubmitting },
-  } = useForm<z.infer<typeof createSchema>>({
-    resolver: zodResolver(createSchema),
-    defaultValues: { name: '', type: 'cash', opening: '', isDefault: false },
-  });
-  const save = useFinanceMutation((v: z.infer<typeof createSchema>) =>
-    api.post('/accounts', { name: v.name, type: v.type, openingBalanceCents: toCentsSigned(v.opening), isDefault: v.isDefault }),
-  );
-  const onSubmit = handleSubmit(async (v) => {
-    try {
-      await save.mutateAsync(v);
-      toast('Cuenta creada');
-      onClose();
-    } catch (err) {
-      toast(errorMessage(err), { tone: 'error' });
-    }
-  });
-  return (
-    <Sheet open onOpenChange={(o) => !o && onClose()} title="Nueva cuenta">
-      <form onSubmit={onSubmit} className="flex flex-col gap-4" noValidate>
-        <Field label="Nombre" htmlFor="ac-name" error={errors.name?.message}>
-          <Input id="ac-name" placeholder="Efectivo, BBVA débito…" {...register('name')} />
-        </Field>
-        <Field label="Tipo" htmlFor="ac-type">
-          <Select id="ac-type" {...register('type')}>
-            {ACCOUNT_TYPES.map((t) => (
-              <option key={t} value={t}>
-                {ACCOUNT_TYPE_LABELS[t]}
-              </option>
-            ))}
-          </Select>
-        </Field>
-        <Field label="Saldo inicial" htmlFor="ac-open" error={errors.opening?.message} hint="Lo que hay hoy en la cuenta.">
-          <AmountInput id="ac-open" {...register('opening')} />
-        </Field>
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" className="h-5 w-5" {...register('isDefault')} /> Usar como cuenta predeterminada
-        </label>
-        <Button type="submit" size="lg" disabled={isSubmitting || !online}>
-          {isSubmitting ? 'Guardando…' : 'Crear cuenta'}
-        </Button>
-      </form>
-    </Sheet>
   );
 }
 
