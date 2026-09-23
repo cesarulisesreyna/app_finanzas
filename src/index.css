@@ -1,0 +1,113 @@
+@import 'tailwindcss';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Tokens de color (claro). Alto contraste, acento verde azulado. */
+:root {
+  --background: #f6f7f9;
+  --foreground: #0b1220;
+  --card: #ffffff;
+  --card-foreground: #0b1220;
+  --muted: #eef1f5;
+  --muted-foreground: #4b5563;
+  --border: #d9dee6;
+  --input: #c9d0da;
+  --primary: #0f766e;
+  --primary-foreground: #ffffff;
+  --accent: #e6f4f2;
+  --accent-foreground: #0b4f49;
+  --danger: #b91c1c;
+  --danger-soft: #fdecec;
+  --warning: #92400e;
+  --warning-soft: #fff4e0;
+  --success: #15803d;
+  --success-soft: #e8f7ee;
+  --ring: #0f766e;
+  color-scheme: light;
+}
+
+.dark {
+  --background: #0b1220;
+  --foreground: #f1f5f9;
+  --card: #111a2e;
+  --card-foreground: #f1f5f9;
+  --muted: #1a2540;
+  --muted-foreground: #a8b3c7;
+  --border: #25324f;
+  --input: #34436a;
+  --primary: #2dd4bf;
+  --primary-foreground: #04201d;
+  --accent: #123a3a;
+  --accent-foreground: #b6f5ec;
+  --danger: #f87171;
+  --danger-soft: #3a1518;
+  --warning: #fbbf24;
+  --warning-soft: #3a2a0c;
+  --success: #4ade80;
+  --success-soft: #0f2e1d;
+  --ring: #2dd4bf;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-ring: var(--ring);
+  --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+
+html,
+body {
+  background: var(--background);
+  color: var(--foreground);
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  font-family: var(--font-sans);
+  font-feature-settings: 'tnum' 1;
+  min-height: 100dvh;
+}
+
+/* Focos visibles para navegación con teclado. */
+:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.pt-safe {
+  padding-top: env(safe-area-inset-top);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

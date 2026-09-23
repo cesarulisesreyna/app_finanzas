@@ -1,0 +1,65 @@
+import { expect, test, type Page } from '@playwright/test';
+
+/** Flujos principales con autenticación de prueba local (sin Clerk) y MongoDB en memoria. */
+test.skip(!!process.env.E2E_BASE_URL, 'Solo contra el entorno local dev:e2e');
+
+async function signInAndSetup(page: Page, user: string, balance: string) {
+  await page.goto(`/entrar?user=${user}`);
+  await page.getByRole('button', { name: 'Entrar como usuario de prueba' }).click();
+  await expect(page.getByRole('heading', { name: 'Bienvenido a Mis Finanzas' })).toBeVisible();
+  await page.locator('#ob-bal').fill(balance);
+  await page.getByRole('button', { name: 'Comenzar' }).click();
+  await expect(page.getByText('Disponible para gastar (calculado)')).toBeVisible();
+}
+
+test('login → configuración → registrar gasto → comprobar saldo', async ({ page }, info) => {
+  await signInAndSetup(page, `e2e_${info.project.name}_${Date.now()}`, '10000');
+  await expect(page.getByText('$10,000.00').first()).toBeVisible();
+
+  await page.getByRole('button', { name: 'Registrar gasto' }).last().click();
+  const amount = page.locator('#qe-amount');
+  await expect(amount).toBeFocused();
+  await amount.fill('250.50');
+  await page.getByRole('button', { name: 'Alimentación' }).click();
+  // Doble clic: la clave de idempotencia evita un segundo gasto.
+  await page.getByRole('button', { name: 'Guardar gasto' }).dblclick();
+
+  await expect(page.getByText('Gasto de $250.50 guardado')).toBeVisible();
+  await expect(page.getByText('$9,749.50').first()).toBeVisible();
+
+  await page.getByRole('link', { name: 'Movimientos' }).last().click();
+  await expect(page.getByText('-$250.50')).toHaveCount(1);
+});
+
+test('rutas profundas recargan y la API sigue respondiendo como API', async ({ page, request }, info) => {
+  const health = await request.get('/api/health');
+  expect(health.status()).toBe(200);
+  expect(await health.json()).toEqual({ status: 'ok', service: 'mis-finanzas' });
+  expect((await request.get('/api/dashboard')).status()).toBe(401);
+
+  await signInAndSetup(page, `deep_${info.project.name}_${Date.now()}`, '500');
+  await page.goto('/pagos?tab=deudas');
+  await expect(page.getByRole('heading', { name: 'Pagos' })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Nueva deuda' })).toBeVisible();
+});
+
+test('sin conexión se avisa y no se permite guardar', async ({ page, context }, info) => {
+  await signInAndSetup(page, `off_${info.project.name}_${Date.now()}`, '100');
+  await context.setOffline(true);
+  await expect(page.getByText('Sin conexión. Puedes ver la app, pero no guardar cambios.')).toBeVisible();
+  await page.getByRole('button', { name: 'Registrar gasto' }).last().click();
+  await expect(page.getByRole('button', { name: 'Guardar gasto' })).toBeDisabled();
+  await context.setOffline(false);
+});
+
+test('cerrar sesión no deja ver datos del usuario anterior', async ({ page }, info) => {
+  await signInAndSetup(page, `out_${info.project.name}_${Date.now()}`, '777');
+  await expect(page.getByText('$777.00').first()).toBeVisible();
+  await page.goto('/ajustes');
+  await page.getByRole('button', { name: 'Cerrar sesión' }).click();
+  await expect(page.getByRole('button', { name: 'Entrar como usuario de prueba' })).toBeVisible();
+  // Otro usuario entra en la misma pestaña: no ve el saldo del anterior.
+  await signInAndSetup(page, `other_${info.project.name}_${Date.now()}`, '1');
+  await expect(page.getByText('$777.00')).toHaveCount(0);
+});

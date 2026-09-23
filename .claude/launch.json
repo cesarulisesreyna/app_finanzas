@@ -1,0 +1,6 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "e2e", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev:e2e"], "port": 5174 }
+  ]
+}
