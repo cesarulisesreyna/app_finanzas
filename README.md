@@ -47,6 +47,7 @@ Los datos se borran al detener el proceso.
 | `npm run test:e2e` | Ejecuta Playwright en iPhone 13 y escritorio. Levanta `dev:e2e` automáticamente. |
 | `npm run build` | Revisa tipos y genera `dist/` (SPA + service worker). |
 | `npm run verify:vercel` | Ejecuta `vercel build` y manda peticiones HTTP a la función **compilada**. Requiere `vercel link`. |
+| `npm run verify:atlas` | Con el `MONGODB_URI` de `.env.local`, prueba contra Atlas las transacciones, la idempotencia y la concurrencia usando un usuario temporal, y después borra sus datos. |
 | `npm run verify:scripts` | Ejecuta `db:indexes` y `db:seed-demo` contra un MongoDB en memoria. |
 
 Instala el navegador de Playwright una sola vez con `npx playwright install chromium`. La primera ejecución de `npm test` descarga el binario de `mongod` para las pruebas (unos 100 MB).

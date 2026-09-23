@@ -20,7 +20,8 @@
     "icons": "tsx scripts/generate-icons.ts",
     "dev:e2e": "tsx scripts/dev-e2e.ts",
     "verify:vercel": "vercel build --yes && node scripts/verify-vercel-function.mjs",
-    "verify:scripts": "tsx scripts/verify-scripts.ts"
+    "verify:scripts": "tsx scripts/verify-scripts.ts",
+    "verify:atlas": "tsx scripts/verify-atlas.ts"
   },
   "dependencies": {
     "@clerk/backend": "^3.19.0",
