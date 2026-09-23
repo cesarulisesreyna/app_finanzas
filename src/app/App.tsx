@@ -8,6 +8,7 @@ import { FeedbackProvider } from '@/components/feedback';
 import { ErrorState, Loading } from '@/components/ui/misc';
 import { QuickEntryProvider } from '@/features/transactions/QuickEntry';
 import { Layout } from './Layout';
+import { UpdatePrompt } from './UpdatePrompt';
 import { useApplyTheme } from './theme';
 import { DashboardPage } from '@/features/dashboard/DashboardPage';
 import { TransactionsPage } from '@/features/transactions/TransactionsPage';
@@ -37,6 +38,15 @@ const queryClient = new QueryClient({
 });
 
 export function App() {
+  return (
+    <>
+      <UpdatePrompt />
+      <AppContent />
+    </>
+  );
+}
+
+function AppContent() {
   if (!PUBLISHABLE_KEY && !FAKE_AUTH) return <MissingConfig />;
   return (
     <BrowserRouter>

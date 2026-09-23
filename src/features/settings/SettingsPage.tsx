@@ -5,7 +5,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useAppAuth } from '@/lib/auth';
 import { useQueryClient } from '@tanstack/react-query';
-import { Archive, ChevronRight, Download, LogOut, Plus, RotateCcw, Share, Wallet, PiggyBank } from 'lucide-react';
+import { Archive, ChevronRight, Download, LogOut, Pencil, Plus, RotateCcw, Share, Wallet, PiggyBank } from 'lucide-react';
 import { useCategories, useFinanceMutation, useProfile } from '@/lib/queries';
 import { api, downloadFile, errorMessage, setTokenGetter } from '@/lib/api-client';
 import { useOnline } from '@/lib/online';
@@ -263,6 +263,7 @@ function CategoriesCard() {
   const [type, setType] = useState<CategoryType>('expense');
   const [name, setName] = useState('');
   const [icon, setIcon] = useState('tag');
+  const [editing, setEditing] = useState<{ id: string; name: string } | null>(null);
   const create = useFinanceMutation(() => api.post('/categories', { type, name: name.trim(), icon }));
   const patch = useFinanceMutation(({ id, body }: { id: string; body: Record<string, unknown> }) => api.patch(`/categories/${id}`, body));
   const list = (categories.data?.items ?? []).filter((c) => c.type === type);
@@ -284,8 +285,50 @@ function CategoriesCard() {
           {list.map((c) => (
             <li key={c.id} className="flex items-center gap-3 py-2">
               <CategoryIcon icon={c.icon} color={c.color} />
-              <span className={c.archivedAt ? 'flex-1 text-muted-foreground' : 'flex-1'}>{c.name}</span>
-              {c.archivedAt && <Badge>Archivada</Badge>}
+              {editing?.id === c.id ? (
+                <form
+                  className="flex flex-1 gap-2"
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    if (!editing.name.trim() || editing.name.trim() === c.name) return setEditing(null);
+                    try {
+                      await patch.mutateAsync({ id: c.id, body: { name: editing.name.trim() } });
+                      setEditing(null);
+                      toast('Categoría renombrada');
+                    } catch (err) {
+                      toast(errorMessage(err), { tone: 'error' });
+                    }
+                  }}
+                >
+                  <Input
+                    aria-label={`Nuevo nombre para ${c.name}`}
+                    value={editing.name}
+                    maxLength={60}
+                    autoFocus
+                    onChange={(e) => setEditing({ id: c.id, name: e.target.value })}
+                    onKeyDown={(e) => e.key === 'Escape' && setEditing(null)}
+                  />
+                  <Button type="submit" size="sm" className="h-11" disabled={!online || patch.isPending}>
+                    Guardar
+                  </Button>
+                </form>
+              ) : (
+                <>
+                  <span className={c.archivedAt ? 'flex-1 text-muted-foreground' : 'flex-1'}>{c.name}</span>
+                  {c.archivedAt && <Badge>Archivada</Badge>}
+                  {!c.archivedAt && (
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      disabled={!online}
+                      aria-label={`Renombrar ${c.name}`}
+                      onClick={() => setEditing({ id: c.id, name: c.name })}
+                    >
+                      <Pencil className="h-4 w-4" />
+                    </Button>
+                  )}
+                </>
+              )}
               <Button
                 size="icon"
                 variant="ghost"

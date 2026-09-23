@@ -11,7 +11,6 @@ import {
   WifiOff,
   type LucideIcon,
 } from 'lucide-react';
-import { useRegisterSW } from 'virtual:pwa-register/react';
 import { UserMenu } from '@/lib/auth';
 import { cn } from '@/lib/utils';
 import { useOnline } from '@/lib/online';
@@ -85,7 +84,6 @@ export function Layout() {
             <WifiOff className="h-4 w-4" aria-hidden /> Sin conexión. Puedes ver la app, pero no guardar cambios.
           </div>
         )}
-        <UpdatePrompt />
 
         <main className="mx-auto w-full max-w-5xl flex-1 px-4 pt-4 pb-28 md:px-8 md:pt-8 md:pb-10">
           <Outlet />
@@ -136,28 +134,5 @@ function SideLink({ item }: { item: NavItem }) {
       <item.icon className="h-5 w-5" aria-hidden />
       {item.label}
     </NavLink>
-  );
-}
-
-/**
- * Actualización de la PWA sin pantalla en blanco: la nueva versión espera
- * a que el usuario acepte; entonces se activa y la página se recarga.
- */
-function UpdatePrompt() {
-  const {
-    needRefresh: [needRefresh, setNeedRefresh],
-    updateServiceWorker,
-  } = useRegisterSW({ immediate: true });
-  if (!needRefresh) return null;
-  return (
-    <div className="flex items-center justify-center gap-3 bg-accent px-4 py-2 text-sm text-accent-foreground" role="status">
-      Hay una nueva versión disponible.
-      <Button size="sm" onClick={() => updateServiceWorker(true)}>
-        Actualizar
-      </Button>
-      <Button size="sm" variant="ghost" onClick={() => setNeedRefresh(false)}>
-        Después
-      </Button>
-    </div>
   );
 }

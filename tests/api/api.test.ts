@@ -300,6 +300,18 @@ describe('deudas', () => {
     expect(reopened.isSettled).toBe(false);
   });
 
+  it('no acepta abonos a una deuda archivada', async () => {
+    const { account } = await setupUser(api, 'debtarch');
+    const debt = (await api.call('debtarch', 'POST', '/debts', {
+      name: 'Vieja', originalAmountCents: 10_000, openingOutstandingCents: 10_000, startDate: '2026-01-01',
+    })).body.debt;
+    await api.call('debtarch', 'PATCH', `/debts/${debt.id}`, { archived: true });
+    const res = await api.call('debtarch', 'POST', `/debts/${debt.id}/payments`, { amountCents: 100, accountId: account.id, idempotencyKey: key() });
+    expect(res.status).toBe(422);
+    expect(res.body.error.code).toBe('DEBT_ARCHIVED');
+    expect(await balanceOf('debtarch', account.id)).toBe(1_000_000);
+  });
+
   it('abonos concurrentes no dejan saldo negativo ni sobrepasan lo pendiente', async () => {
     const { account } = await setupUser(api, 'debt2');
     const debt = (await api.call('debt2', 'POST', '/debts', {

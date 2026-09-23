@@ -257,6 +257,7 @@ export async function createDebtPayment(
       { session, returnDocument: 'after' },
     );
     if (!locked) throw notFound('Deuda no encontrada');
+    if (locked.archivedAt) throw unprocessable('La deuda está archivada; restáurala para registrar abonos', 'DEBT_ARCHIVED');
     const paid = (await debtPaidTotals(c, ownerId, { debtIds: [locked._id], session })).get(locked._id.toHexString()) ?? 0;
     const outstanding = locked.openingOutstandingCents - paid;
     if (outstanding <= 0) throw unprocessable('La deuda ya está liquidada', 'DEBT_SETTLED');
