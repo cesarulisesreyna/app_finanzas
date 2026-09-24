@@ -87,6 +87,8 @@ export default defineConfig(({ mode }) => {
         devOptions: { enabled: false },
       }),
     ],
+    // Evita que Vite descubra dependencias a mitad de una sesión y recargue la página.
+    optimizeDeps: { include: ['idb-keyval', '@tanstack/query-persist-client-core'] },
     server: { port: 5173, strictPort: true },
     preview: { port: 4173, strictPort: true },
     build: {

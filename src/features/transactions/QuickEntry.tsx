@@ -9,7 +9,9 @@ import { Field, Input, Select, Textarea } from '@/components/ui/input';
 import { Segmented } from '@/components/ui/misc';
 import { AmountInput, CategoryIcon } from '@/components/common';
 import { useFeedback } from '@/components/feedback';
-import { api, errorMessage } from '@/lib/api-client';
+import { api, ApiError, errorMessage } from '@/lib/api-client';
+import { enqueue } from '@/lib/outbox';
+import { isOfflineEnabled } from '@/lib/offline-store';
 import { useAccounts, useCategories, useFinanceMutation, useGoals, useProfile } from '@/lib/queries';
 import { useOnline } from '@/lib/online';
 import { cn, newIdempotencyKey, safeStorage } from '@/lib/utils';
@@ -87,7 +89,7 @@ export function QuickEntryProvider({ children }: { children: ReactNode }) {
             onKindChange={(kind) => setState((s) => ({ ...s, kind }))}
             onDone={(event) => {
               setState((s) => ({ ...s, open: false }));
-              if (event.kind === 'income' && event.accountId) setSuggestion({ amountCents: event.amountCents, accountId: event.accountId });
+              if (event?.kind === 'income' && event.accountId) setSuggestion({ amountCents: event.amountCents, accountId: event.accountId });
             }}
           />
         )}
@@ -106,9 +108,10 @@ function QuickEntryForm({
   initialKind: Kind;
   prefill?: QuickEntryPrefill;
   onKindChange: (k: Kind) => void;
-  onDone: (event: LedgerEventDTO) => void;
+  onDone: (event: LedgerEventDTO | null) => void;
 }) {
   const online = useOnline();
+  const canQueue = isOfflineEnabled();
   const { toast } = useFeedback();
   const profile = useProfile();
   const accounts = useAccounts();
@@ -179,13 +182,38 @@ function QuickEntryForm({
     }),
   );
 
+  // Sin conexión (o si la red falla a mitad del envío) el movimiento se guarda
+  // en la cola del celular con la misma clave de idempotencia y se envía después.
+  const saveOffline = async (values: FormValues) => {
+    await enqueue({
+      idempotencyKey,
+      kind,
+      amountCents: parseAmountToCents(values.amount)!,
+      categoryId: values.categoryId,
+      accountId: values.accountId,
+      effectiveDate: values.effectiveDate,
+      note: values.note.trim() || undefined,
+    });
+    safeStorage.set(LAST_ACCOUNT_KEY, values.accountId);
+    toast(`${kind === 'expense' ? 'Gasto' : 'Ingreso'} guardado en tu celular. Se enviará al volver la conexión.`);
+    onDone(null);
+  };
+
   const onSubmit = handleSubmit(async (values) => {
+    if (!online) {
+      if (canQueue) await saveOffline(values);
+      return;
+    }
     try {
       const res = await mutation.mutateAsync(values);
       safeStorage.set(LAST_ACCOUNT_KEY, values.accountId);
       toast(`${kind === 'expense' ? 'Gasto' : 'Ingreso'} de ${formatMXN(res.transaction.amountCents)} guardado`);
       onDone(res.transaction);
     } catch (err) {
+      if (canQueue && err instanceof ApiError && (err.code === 'NETWORK' || err.code === 'OFFLINE')) {
+        await saveOffline(values);
+        return;
+      }
       // Los datos escritos se conservan; el usuario puede reintentar con la misma clave.
       toast(errorMessage(err), { tone: 'error' });
     }
@@ -197,7 +225,15 @@ function QuickEntryForm({
     setValue('categoryId', '');
   };
 
-  if (accounts.isLoading || categories.isLoading) {
+  if (!accounts.data || !categories.data) {
+    if (!online && !accounts.isLoading && !categories.isLoading) {
+      return (
+        <p className="flex items-start gap-2 rounded-xl bg-warning-soft px-3 py-3 text-sm text-warning" role="alert">
+          <WifiOff className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+          Sin conexión y sin tus cuentas guardadas en este celular. Conéctate una vez para poder registrar sin internet.
+        </p>
+      );
+    }
     return (
       <div className="flex justify-center py-10" role="status">
         <Loader2 className="h-6 w-6 animate-spin" aria-label="Cargando" />
@@ -284,11 +320,14 @@ function QuickEntryForm({
 
       {!online && (
         <p className="flex items-center gap-2 rounded-xl bg-warning-soft px-3 py-2 text-sm text-warning" role="alert">
-          <WifiOff className="h-4 w-4" aria-hidden /> Sin conexión: no se puede guardar ahora.
+          <WifiOff className="h-4 w-4 shrink-0" aria-hidden />
+          {canQueue
+            ? 'Sin conexión: se guardará en tu celular y se enviará cuando vuelva el internet.'
+            : 'Sin conexión: no se puede guardar ahora.'}
         </p>
       )}
 
-      <Button type="submit" size="lg" disabled={mutation.isPending || !online} className="w-full">
+      <Button type="submit" size="lg" disabled={mutation.isPending || (!online && !canQueue)} className="w-full">
         {mutation.isPending ? (
           <>
             <Loader2 className="h-5 w-5 animate-spin" aria-hidden /> Guardando…

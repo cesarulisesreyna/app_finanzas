@@ -33,7 +33,7 @@ export function DebtDetailPage() {
   const archive = useFinanceMutation((archived: boolean) => api.patch(`/debts/${id}`, { archived }));
 
   if (debt.isLoading) return <Loading />;
-  if (debt.isError) {
+  if (debt.isError && !debt.data) {
     const notFound = debt.error instanceof ApiError && debt.error.status === 404;
     return <ErrorState message={notFound ? 'Deuda no encontrada' : errorMessage(debt.error)} onRetry={notFound ? undefined : () => debt.refetch()} />;
   }

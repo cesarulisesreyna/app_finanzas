@@ -1,4 +1,5 @@
 import type { ApiErrorBody } from '@shared/domain';
+import { isAppOffline } from './online';
 
 /**
  * Cliente de la API del mismo origen. Adjunta el token de sesión de Clerk
@@ -25,7 +26,7 @@ export function setTokenGetter(fn: TokenGetter | null) {
 }
 
 export function isOffline(): boolean {
-  return typeof navigator !== 'undefined' && navigator.onLine === false;
+  return isAppOffline();
 }
 
 async function authHeaders(): Promise<Record<string, string>> {
@@ -50,7 +51,13 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   } catch {
     throw new ApiError(0, 'NETWORK', 'No se pudo conectar con el servidor. Intenta de nuevo.');
   }
-  const text = await res.text();
+  let text: string;
+  try {
+    text = await res.text();
+  } catch {
+    // La conexión se cortó mientras llegaba la respuesta.
+    throw new ApiError(0, 'NETWORK', 'No se pudo conectar con el servidor. Intenta de nuevo.');
+  }
   let data: unknown = null;
   try {
     data = text ? JSON.parse(text) : null;

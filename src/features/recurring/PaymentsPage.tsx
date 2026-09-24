@@ -60,7 +60,7 @@ function OccurrencesTab() {
   }, [occ.data]);
 
   if (occ.isLoading) return <Loading />;
-  if (occ.isError) return <ErrorState message={errorMessage(occ.error)} onRetry={() => occ.refetch()} />;
+  if (occ.isError && !occ.data) return <ErrorState message={errorMessage(occ.error)} onRetry={() => occ.refetch()} />;
   if ((occ.data?.items.length ?? 0) === 0) {
     return (
       <Card>
@@ -137,7 +137,7 @@ function RulesTab() {
         </Button>
       </div>
       {rules.isLoading && <Loading />}
-      {rules.isError && <ErrorState message={errorMessage(rules.error)} onRetry={() => rules.refetch()} />}
+      {rules.isError && !rules.data && <ErrorState message={errorMessage(rules.error)} onRetry={() => rules.refetch()} />}
       {rules.data?.length === 0 && (
         <Card>
           <Empty title="Aún no tienes pagos recurrentes">Agrega renta, internet, celular o suscripciones para no olvidarlos.</Empty>
@@ -216,7 +216,7 @@ function DebtsTab() {
       </label>
       <p className="text-xs text-muted-foreground">Las tarjetas de crédito se registran aquí como deudas, no como dinero disponible.</p>
       {debts.isLoading && <Loading />}
-      {debts.isError && <ErrorState message={errorMessage(debts.error)} onRetry={() => debts.refetch()} />}
+      {debts.isError && !debts.data && <ErrorState message={errorMessage(debts.error)} onRetry={() => debts.refetch()} />}
       {debts.data?.length === 0 && (
         <Card>
           <Empty title="Sin deudas registradas" />

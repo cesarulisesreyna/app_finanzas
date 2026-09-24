@@ -84,6 +84,50 @@ test('nueva deuda por pasos con pago fijo', async ({ page }, info) => {
   await expect(page.getByText('Pago Tarjeta Oro').first()).toBeVisible();
 });
 
+test('sin conexión: el gasto se guarda en el celular y se sincroniza una sola vez al reconectar', async ({ page, context }, info) => {
+  await signInAndSetup(page, `outbox_${info.project.name}_${Date.now()}`, '1000');
+  await expect(page.getByText('$1,000.00').first()).toBeVisible();
+  // Espera a que se descarguen y guarden cuentas y categorías.
+  await page.waitForLoadState('networkidle');
+  await page.waitForTimeout(1_000);
+
+  await context.setOffline(true);
+  await page.getByRole('button', { name: 'Registrar gasto' }).last().click();
+  await expect(page.getByText(/se guardará en tu celular/)).toBeVisible();
+  await page.locator('#qe-amount').fill('100');
+  await page.getByRole('button', { name: 'Alimentación' }).click();
+  await page.getByRole('button', { name: 'Guardar gasto' }).dblclick();
+  await expect(page.getByText(/guardado en tu celular/).first()).toBeVisible();
+  const pendingBanner = page.getByRole('link', { name: /por sincronizar/ });
+  await expect(pendingBanner).toContainText('1 movimiento por sincronizar');
+  // El saldo ya lo refleja mientras tanto.
+  await expect(page.getByText('$900.00').first()).toBeVisible();
+  await expect(page.getByText('Incluye 1 movimiento por sincronizar.')).toBeVisible();
+
+  await context.setOffline(false);
+  await expect(pendingBanner).toHaveCount(0, { timeout: 30_000 });
+  await page.goto('/movimientos');
+  await expect(page.getByText('-$100.00')).toHaveCount(1);
+  await expect(page.getByText('Por sincronizar')).toHaveCount(0);
+  await page.goto('/');
+  await expect(page.getByText('$900.00').first()).toBeVisible();
+});
+
+test('sin servicio de sesión ni API, la app abre con los datos guardados en el celular', async ({ page }, info) => {
+  await signInAndSetup(page, `cold_${info.project.name}_${Date.now()}`, '4321');
+  await expect(page.getByText('$4,321.00').first()).toBeVisible();
+  await page.waitForTimeout(1_500); // deja que se guarde la caché
+
+  // Simula que no hay internet para Clerk ni para la API y vuelve a abrir la app.
+  await page.evaluate(() => sessionStorage.setItem('mf:e2e-clerk-down', '1'));
+  await page.route('**/api/**', (route) => route.abort('internetdisconnected'));
+  await page.reload();
+
+  await expect(page.getByText('$4,321.00').first()).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText(/Sin conexión. Datos guardados del/)).toBeVisible();
+  await page.evaluate(() => sessionStorage.removeItem('mf:e2e-clerk-down'));
+});
+
 test('rutas profundas recargan y la API sigue respondiendo como API', async ({ page, request }, info) => {
   const health = await request.get('/api/health');
   expect(health.status()).toBe(200);
@@ -95,15 +139,6 @@ test('rutas profundas recargan y la API sigue respondiendo como API', async ({ p
   await expect(page.getByRole('heading', { name: 'Pagos' })).toBeVisible();
   await page.reload();
   await expect(page.getByRole('button', { name: 'Nueva deuda' })).toBeVisible();
-});
-
-test('sin conexión se avisa y no se permite guardar', async ({ page, context }, info) => {
-  await signInAndSetup(page, `off_${info.project.name}_${Date.now()}`, '100');
-  await context.setOffline(true);
-  await expect(page.getByText('Sin conexión. Puedes ver la app, pero no guardar cambios.')).toBeVisible();
-  await page.getByRole('button', { name: 'Registrar gasto' }).last().click();
-  await expect(page.getByRole('button', { name: 'Guardar gasto' })).toBeDisabled();
-  await context.setOffline(false);
 });
 
 test('cerrar sesión no deja ver datos del usuario anterior', async ({ page }, info) => {

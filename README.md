@@ -125,7 +125,19 @@ Esto se comprobó con `vercel build` local y la función compilada.
 
 ## 6. Instalar en iPhone
 
-Abre la URL en **Safari**, toca **Compartir** y luego **Agregar a pantalla de inicio**. La app se abre en modo *standalone*. Sin conexión muestra un aviso y desactiva las acciones de guardar; **no hay captura sin conexión** en el MVP. Cuando se publica una versión nueva aparece el aviso «Hay una nueva versión disponible → Actualizar». La versión nueva se activa solo cuando aceptas, así que la pantalla no queda en blanco.
+Abre la URL en **Safari**, toca **Compartir** y luego **Agregar a pantalla de inicio**. La app se abre en modo *standalone*. Cuando se publica una versión nueva aparece el aviso «Hay una nueva versión disponible → Actualizar». La versión nueva se activa solo cuando aceptas, así que la pantalla no queda en blanco.
+
+Instalada en la pantalla de inicio, iOS conserva mejor los datos guardados. En Safari sin instalar, iOS puede borrarlos si no abres el sitio en varios días.
+
+### Uso sin conexión
+
+Se activa por defecto y se puede apagar por dispositivo en **Ajustes → Uso sin conexión**.
+
+- **Ver datos.** Lo último que cargaste se guarda en el dispositivo (IndexedDB), separado por usuario: saldo, movimientos, pagos, deudas, metas, cuentas y categorías. Sin internet, la app abre con esos datos y muestra «Sin conexión. Datos guardados del …». Al abrir la app con internet, las cuentas, categorías, metas, deudas y pagos recurrentes se descargan de inmediato, aunque no visites esas pantallas.
+- **Registrar ingresos y gastos.** Se guardan en una cola del dispositivo con su `idempotencyKey` y se envían solos al reconectar: al abrir la app, al volver la conexión y cada 30 s mientras queden pendientes. Si la red se corta a mitad del envío, el reintento usa la misma clave y el servidor devuelve el movimiento original, así que no hay duplicados. Mientras tanto, Inicio ya los incluye en el saldo («Incluye N movimientos por sincronizar») y Movimientos los muestra en «Por sincronizar». Si el servidor rechaza uno (por ejemplo, porque la categoría se archivó), queda como «No se guardó» con opciones **Reintentar** o **Descartar**.
+- **Lo que requiere internet:** abonos a deudas, pagos de vencimientos, transferencias y reservas de ahorro. El servidor los valida con transacciones (sobrepagos, saldo reservado) y no se pueden garantizar sin conexión.
+- **Arranque sin internet.** Clerk necesita conexión. La app entra en modo sin conexión con los datos guardados si se cumplen tres condiciones: el navegador reporta que no hay red, o Clerk no carga en 6 s; este dispositivo tuvo una sesión; y el modo está activo. Sin sesión previa muestra «Sin conexión. Para entrar necesitas internet». Cuando vuelve la conexión, Clerk confirma la sesión. Si la sesión ya no es válida, se borran los datos guardados, pero la cola de pendientes se conserva hasta que ese mismo usuario vuelva a entrar.
+- **Privacidad.** Solo se guarda en `localStorage` el id y el nombre del usuario, nunca tokens. Los datos financieros quedan en IndexedDB de este dispositivo; protégelo con bloqueo de pantalla. Se borran al cerrar sesión (si quedan pendientes sin enviar, se pide confirmación) o al desactivar el modo.
 
 ---
 
@@ -207,8 +219,9 @@ Todas las rutas son JSON, excepto las de exportación. Todas exigen `Authorizati
 - Todas las consultas filtran por el `ownerId` de la sesión. Los filtros se construyen campo por campo, nunca con el JSON del cliente, y el texto de búsqueda se escapa. Hay pruebas que verifican el aislamiento entre dos usuarios que conocen los IDs del otro.
 - No se usan cookies para la API: el token va en el encabezado Bearer, así que no aplica CSRF. No hay CORS porque todo es del mismo origen.
 - Encabezados: `nosniff`, `X-Frame-Options: DENY`, HSTS, `Referrer-Policy` y `Permissions-Policy`. Las respuestas de `/api` llevan `Cache-Control: no-store`.
-- El service worker solo guarda en caché HTML, JS, CSS, íconos y el manifest. `/api` está en la lista de exclusión de `navigateFallback` y no hay reglas de caché en tiempo de ejecución.
-- Al cerrar sesión o cambiar de usuario se vacía la caché en memoria de TanStack Query. Hay una prueba E2E para esto.
+- El service worker solo guarda en caché HTML, JS, CSS, íconos y el manifest. `/api` está en la lista de exclusión de `navigateFallback` y no hay reglas de caché en tiempo de ejecución. Los datos para usar sin conexión **no** pasan por el service worker: los guarda la app en IndexedDB, por usuario (ver §6).
+- Al cerrar sesión o cambiar de usuario se vacía la caché en memoria de TanStack Query y la del dispositivo. Hay una prueba E2E para esto.
+- **Cambio respecto al SRS original:** a petición del dueño, la app guarda datos financieros en el dispositivo y permite capturar ingresos y gastos sin conexión. Se puede desactivar por dispositivo en Ajustes.
 - Los logs del servidor solo registran el tipo de error. No registran tokens, cuerpos, cadenas de conexión ni importes.
 - **No hay cifrado de extremo a extremo:** los datos viajan con TLS y se almacenan con las protecciones de Atlas.
 - No se definió una CSP estricta porque Clerk carga su interfaz desde su propio dominio. Si agregas una, incluye los dominios de Clerk (`*.clerk.accounts.dev` y tu dominio de Clerk en producción).

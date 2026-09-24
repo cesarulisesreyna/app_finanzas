@@ -7,6 +7,16 @@ import { useAppAuth } from '@/lib/auth';
 import { useQueryClient } from '@tanstack/react-query';
 import { Archive, ChevronRight, Download, LogOut, Pencil, Plus, RotateCcw, Share, Wallet, PiggyBank } from 'lucide-react';
 import { useCategories, useFinanceMutation, useProfile } from '@/lib/queries';
+import { getPending, loadOutbox, syncOutbox, useOutbox } from '@/lib/outbox';
+import {
+  clearAllCaches,
+  clearOfflineSession,
+  clearUserData,
+  getOfflineSession,
+  isOfflineEnabled,
+  setOfflineEnabled,
+  suspendPersistence,
+} from '@/lib/offline-store';
 import { api, downloadFile, errorMessage, setTokenGetter } from '@/lib/api-client';
 import { useOnline } from '@/lib/online';
 import { safeStorage } from '@/lib/utils';
@@ -26,15 +36,37 @@ export function SettingsPage() {
   const profile = useProfile();
   const auth = useAppAuth();
   const qc = useQueryClient();
-  const { toast } = useFeedback();
+  const { toast, confirm } = useFeedback();
   const online = useOnline();
+  const outbox = useOutbox();
   const themeMutation = useFinanceMutation((theme: Theme) => api.put('/profile', { theme }));
 
   const logout = async () => {
-    // Limpia datos privados en memoria antes de cerrar la sesión.
+    // Antes de salir se intenta enviar lo pendiente; si no se puede, se avisa.
+    if (outbox.length > 0 && online) await syncOutbox();
+    const still = getPending().length;
+    if (still > 0) {
+      const ok = await confirm({
+        title: 'Tienes movimientos sin enviar',
+        description: `${still === 1 ? '1 movimiento aún no llega' : `${still} movimientos aún no llegan`} al servidor. Si cierras sesión se borrarán de este celular.`,
+        confirmLabel: 'Cerrar sesión y borrarlos',
+        danger: true,
+      });
+      if (!ok) return;
+    }
+    // Limpia datos privados en memoria y en el dispositivo antes de cerrar la sesión.
+    suspendPersistence();
+    const userId = auth.userId ?? getOfflineSession()?.userId;
+    if (userId) await clearUserData(userId, { includeOutbox: true });
+    clearOfflineSession();
+    await loadOutbox(null);
     setTokenGetter(null);
     qc.clear();
-    await auth.signOut();
+    try {
+      await auth.signOut();
+    } catch {
+      window.location.assign('/entrar');
+    }
   };
 
   const exportFile = async (path: string, name: string) => {
@@ -89,6 +121,7 @@ export function SettingsPage() {
 
       {profile.data && <ProfileForm profile={profile.data} />}
       <CategoriesCard />
+      <OfflineCard />
 
       <Card>
         <CardContent className="flex flex-col gap-3">
@@ -119,7 +152,7 @@ export function SettingsPage() {
               Elige <strong>Agregar a pantalla de inicio</strong> y confirma.
             </li>
           </ol>
-          <p className="text-muted-foreground">En Android (Chrome): menú ⋮ → Instalar aplicación. La app requiere conexión para guardar datos.</p>
+          <p className="text-muted-foreground">En Android (Chrome): menú ⋮ → Instalar aplicación. Sin internet puedes ver tus datos y registrar gastos (ve «Uso sin conexión»).</p>
         </CardContent>
       </Card>
 
@@ -395,6 +428,53 @@ function CategoriesCard() {
           </Button>
         </form>
         <p className="text-xs text-muted-foreground">Archivar una categoría no borra los movimientos que la usan.</p>
+      </CardContent>
+    </Card>
+  );
+}
+
+/** Modo sin conexión en este dispositivo. */
+function OfflineCard() {
+  const [enabled, setEnabled] = useState(isOfflineEnabled());
+  const { toast, confirm } = useFeedback();
+
+  const toggle = async (on: boolean) => {
+    if (!on) {
+      const ok = await confirm({
+        title: 'Desactivar uso sin conexión',
+        description:
+          'Se borrarán de este celular los datos guardados. Los gastos pendientes de enviar se conservan hasta que se sincronicen.',
+        confirmLabel: 'Desactivar',
+      });
+      if (!ok) return;
+      setOfflineEnabled(false);
+      clearOfflineSession();
+      await clearAllCaches();
+      setEnabled(false);
+      toast('Uso sin conexión desactivado');
+      return;
+    }
+    setOfflineEnabled(true);
+    setEnabled(true);
+    // La caché empieza a guardarse al volver a abrir la app.
+    window.location.reload();
+  };
+
+  return (
+    <Card>
+      <CardContent className="flex flex-col gap-3">
+        <h2 className="font-semibold">Uso sin conexión</h2>
+        <label className="flex items-start gap-3 text-sm">
+          <input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0" checked={enabled} onChange={(e) => void toggle(e.target.checked)} />
+          <span>
+            <strong>Usar la app sin internet en este celular.</strong> Guarda aquí lo último que viste para abrir la app sin conexión, y los
+            gastos que registres sin internet se envían solos al reconectar.
+          </span>
+        </label>
+        <p className="text-xs text-muted-foreground">
+          Tus datos quedan guardados en este dispositivo: protégelo con bloqueo de pantalla. Se borran al cerrar sesión o al desactivar esta
+          opción. Sin conexión solo puedes registrar ingresos y gastos; abonos, transferencias y ahorro requieren internet.
+        </p>
       </CardContent>
     </Card>
   );

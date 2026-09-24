@@ -14,6 +14,7 @@ import { Badge, Card, Empty, ErrorState, Loading, PageHeader } from '@/component
 import { AmountInput, CategoryIcon, Money, useLookups, withFormData } from '@/components/common';
 import { useFeedback } from '@/components/feedback';
 import { amountField, useQuickEntry } from './QuickEntry';
+import { PendingList } from './PendingList';
 import { LEDGER_KINDS, LEDGER_KIND_LABELS, type LedgerEventDTO, type LedgerKind } from '@shared/domain';
 import { centsToDecimalString, formatMXN, parseAmountToCents } from '@shared/money';
 import { formatYMDShort, isValidYMD, todayInTimeZone } from '@shared/dates';
@@ -166,12 +167,14 @@ export function TransactionsPage() {
       )}
 
       {tx.isLoading && <Loading />}
-      {tx.isError && <ErrorState message={errorMessage(tx.error)} onRetry={() => tx.refetch()} />}
+      {tx.isError && !tx.data && <ErrorState message={errorMessage(tx.error)} onRetry={() => tx.refetch()} />}
       {tx.isSuccess && items.length === 0 && (
         <Card>
           <Empty title="Sin movimientos">{activeFilters || filters.q ? 'Prueba con otros filtros.' : 'Registra tu primer gasto.'}</Empty>
         </Card>
       )}
+
+      <PendingList />
 
       <div className="flex flex-col gap-4">
         {grouped.map(([date, list]) => (

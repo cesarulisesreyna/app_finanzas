@@ -52,7 +52,7 @@ export function SavingsPage() {
         Mostrar metas archivadas
       </label>
       {goals.isLoading && <Loading />}
-      {goals.isError && <ErrorState message={errorMessage(goals.error)} onRetry={() => goals.refetch()} />}
+      {goals.isError && !goals.data && <ErrorState message={errorMessage(goals.error)} onRetry={() => goals.refetch()} />}
       {goals.data?.length === 0 && (
         <Card>
           <Empty title="Sin metas de ahorro">Crea una meta: fondo de emergencia, viaje, auto…</Empty>

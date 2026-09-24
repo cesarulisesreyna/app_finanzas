@@ -60,7 +60,7 @@ export function AccountsPage() {
         Mostrar archivadas
       </label>
       {accounts.isLoading && <Loading />}
-      {accounts.isError && <ErrorState message={errorMessage(accounts.error)} onRetry={() => accounts.refetch()} />}
+      {accounts.isError && !accounts.data && <ErrorState message={errorMessage(accounts.error)} onRetry={() => accounts.refetch()} />}
       {accounts.data?.length === 0 && (
         <Card>
           <Empty title="Sin cuentas" />

@@ -79,9 +79,11 @@ function FakeAuthProvider({ children }: { children: ReactNode }) {
     sessionStorage.removeItem(FAKE_KEY);
     setUser(null);
   }, []);
+  // Solo pruebas E2E: simula que el servicio de sesión no carga (sin internet).
+  const sessionServiceDown = sessionStorage.getItem('mf:e2e-clerk-down') === '1';
   const value = useMemo<AppAuth>(
     () => ({
-      isLoaded: true,
+      isLoaded: !sessionServiceDown,
       isSignedIn: !!user,
       userId: user,
       email: user ? `${user}@ejemplo.test` : null,
@@ -89,7 +91,7 @@ function FakeAuthProvider({ children }: { children: ReactNode }) {
       getToken: async () => (user ? `test-user-${user}` : null),
       signOut,
     }),
-    [user, signOut],
+    [user, signOut, sessionServiceDown],
   );
   return (
     <AuthContext.Provider value={value}>

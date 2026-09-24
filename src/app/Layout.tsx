@@ -8,14 +8,13 @@ import {
   Plus,
   Settings,
   Wallet,
-  WifiOff,
   type LucideIcon,
 } from 'lucide-react';
 import { UserMenu } from '@/lib/auth';
 import { cn } from '@/lib/utils';
-import { useOnline } from '@/lib/online';
 import { Button } from '@/components/ui/button';
 import { useQuickEntry } from '@/features/transactions/QuickEntry';
+import { ConnectionBanner } from './ConnectionBanner';
 
 interface NavItem {
   to: string;
@@ -38,7 +37,6 @@ const SECONDARY_NAV: NavItem[] = [
 ];
 
 export function Layout() {
-  const online = useOnline();
   const quick = useQuickEntry();
 
   return (
@@ -79,11 +77,7 @@ export function Layout() {
           </div>
         </header>
 
-        {!online && (
-          <div className="flex items-center justify-center gap-2 bg-warning-soft px-4 py-2 text-sm font-medium text-warning" role="status">
-            <WifiOff className="h-4 w-4" aria-hidden /> Sin conexión. Puedes ver la app, pero no guardar cambios.
-          </div>
-        )}
+        <ConnectionBanner />
 
         <main className="mx-auto w-full max-w-5xl flex-1 px-4 pt-4 pb-28 md:px-8 md:pt-8 md:pb-10">
           <Outlet />

@@ -27,7 +27,7 @@ export default function ReportsPage() {
       <PageHeader title="Resumen" subtitle="Ingresos, consumo, abonos, transferencias y ahorro por separado" />
       <PeriodSelector value={period} onChange={setPeriod} />
       {report.isLoading && <Loading />}
-      {report.isError && <ErrorState message={errorMessage(report.error)} onRetry={() => report.refetch()} />}
+      {report.isError && !report.data && <ErrorState message={errorMessage(report.error)} onRetry={() => report.refetch()} />}
       {r && (
         <>
           <p className="text-xs text-muted-foreground">
