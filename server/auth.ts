@@ -27,9 +27,9 @@ const clerkVerifier: TokenVerifier = async (token, request) => {
   try {
     const payload = await verifyToken(token, {
       secretKey: requireEnv('CLERK_SECRET_KEY'),
-      authorizedParties: authorizedParties(request),
       clockSkewInMs: 10_000,
     });
+    if (payload.azp && !authorizedParties(request).includes(payload.azp)) return null;
     // Sesiones pendientes (tareas sin completar) no se consideran activas.
     if ((payload as { sts?: string }).sts === 'pending') return null;
     return typeof payload.sub === 'string' && payload.sub.length > 0 ? payload.sub : null;
