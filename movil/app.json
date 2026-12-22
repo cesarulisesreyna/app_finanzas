@@ -1,0 +1,38 @@
+{
+  "expo": {
+    "name": "Mis Finanzas",
+    "slug": "finanza-movil",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/images/icono.png",
+    "scheme": "misfinanzas",
+    "userInterfaceStyle": "automatic",
+    "platforms": [
+      "android"
+    ],
+    "android": {
+      "package": "com.cesarreyna.misfinanzas",
+      "adaptiveIcon": {
+        "backgroundColor": "#0077B6",
+        "foregroundImage": "./assets/images/icono.png"
+      }
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      "@clerk/expo",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#0077B6",
+          "image": "./assets/images/icono.png",
+          "imageWidth": 200
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true,
+      "reactCompiler": true
+    }
+  }
+}
